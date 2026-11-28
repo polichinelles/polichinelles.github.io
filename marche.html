@@ -729,10 +729,10 @@ function famOf(sh) {
 }
 let pidN = 0;
 let loft = [], tray = [], dragP = null, ghost = null, lines = 0, streak = 0, clearFx = [], straw = [], forks = 0, forkMode = false, mouse = null, mouseT = 0, cheerT = 0, placedN = 0, overT = 0;
-function cs() { return LAND ? M.min((H - 70) / GN, 34) : M.min((W - 16) / GN, 38) }
+function cs() { return LAND ? M.min((H - 76) / GN, 34) : M.min((W - 24) / GN, 37) }
 function bx0() { return LAND ? W / 2 - GN * cs() / 2 - 70 : W / 2 - GN * cs() / 2 }
-function by0() { return LAND ? 46 : 120 }
-function trayY() { return LAND ? 0 : by0() + GN * cs() + 26 }
+function by0() { return LAND ? 50 : 156 }
+function trayY() { return LAND ? 0 : by0() + GN * cs() + 22 }
 function slotXY(i) { if (LAND) { const x = bx0() + GN * cs() + 40 + 60, y = 70 + i * ((H - 90) / 3); return { x, y } } return { x: W * (i + .5) / 3, y: trayY() + 46 } }
 function newPiece() {
   // early on: smaller, friendlier pieces
@@ -2661,6 +2661,8 @@ function drawStage() {
   const bx = W * .14, by = hz - 10; X.fillStyle = '#c83a2e'; X.fillRect(bx, by - 26, 40, 26); poly('#7a2a24', [bx - 4, by - 26, bx + 20, by - 44, bx + 44, by - 26]); X.fillStyle = '#f4f0e8'; X.fillRect(bx + 14, by - 16, 12, 16); X.fillStyle = '#5a3a24'; X.fillRect(bx + 16, by - 14, 8, 14);
   // trees
   for (const tx of [W * .62, W * .7]) { X.fillStyle = '#6a4428'; X.fillRect(tx - 2, hz - 16, 4, 14); circ('#4a8a3a', tx, hz - 22, 10) }
+  // a string of bunting: it's market day
+  for (const [yy, ph] of [[LAND ? 14 : 62, 0], [LAND ? 30 : 92, 2]]) { X.strokeStyle = 'rgba(255,255,255,.8)'; X.lineWidth = 1; X.beginPath(); for (let x = -10; x <= W + 10; x += 10) X.lineTo(x, yy + M.sin(x / W * M.PI) * 14); X.stroke(); const cols = ['#e8302a', '#f2c230', '#4a9ae8', '#5ab84a', '#e86ab8']; for (let k = 0, x = 6; x < W; x += 26, k++) { const y = yy + M.sin(x / W * M.PI) * 14, sw = M.sin(t * .05 + k + ph) * 2; poly(cols[(k + ph) % 5], [x - 8, y, x + 8, y, x + sw, y + 14]) } }
   // fence and grass tufts
   X.strokeStyle = '#c8a070'; X.lineWidth = 2.5; X.beginPath(); for (let x = 6; x < W; x += 24) { X.moveTo(x, hz + 26); X.lineTo(x, hz + 8) } X.moveTo(0, hz + 13); X.lineTo(W, hz + 13); X.moveTo(0, hz + 21); X.lineTo(W, hz + 21); X.stroke();
   for (let i = 0; i < 40; i++) { const x = (i * 71.3) % W, y = hz + 40 + (i * 43.1) % (H - hz - 40); if (i % 6 === 0) { circ('#fff', x, y, 2.2); circ('#f2c230', x, y, 1) } else line('#4a8a2a', 1.4, [x - 2, y, x, y - 6, x + 2, y]) }
@@ -2692,15 +2694,19 @@ function drawCell(c, x, y, s, conn, alpha) {
   const g = X.createLinearGradient(0, -r, 0, r); g.addColorStop(0, c1); g.addColorStop(1, c2);
   X.fillStyle = g; X.beginPath(); X.roundRect(L, Tt, Rr - L, B - Tt, rr); X.fill();
   X.save(); X.beginPath(); X.roundRect(L, Tt, Rr - L, B - Tt, rr); X.clip();
-  if (!conn.u) { X.fillStyle = 'rgba(255,255,255,.3)'; X.fillRect(L, Tt, Rr - L, 3) }
+  if (!conn.u) { X.fillStyle = 'rgba(255,255,255,.35)'; X.fillRect(L, Tt, Rr - L, 3) }
+  if (!conn.d) { X.fillStyle = 'rgba(0,0,0,.18)'; X.fillRect(L, B - 4, Rr - L, 4) }
+  X.strokeStyle = 'rgba(255,255,255,.12)'; X.lineWidth = 1; for (const gx of [-r * .55, r * .3]) { X.beginPath(); X.moveTo(gx, Tt); X.quadraticCurveTo(gx + 3, 0, gx - 1, B); X.stroke() }
   // a painted crate: slats, corner posts and one vegetable per cell
   X.fillStyle = 'rgba(255,255,255,.18)'; X.fillRect(L, Tt + (B - Tt) * .5 - 1, Rr - L, 2);
   X.fillStyle = 'rgba(90,50,20,.25)'; X.fillRect(L, r * .48, Rr - L, 3); X.fillRect(L, -r * .02, Rr - L, 2);
   X.fillStyle = 'rgba(90,50,20,.3)'; if (!conn.l) X.fillRect(L, Tt, 3, B - Tt); if (!conn.r) X.fillRect(Rr - 3, Tt, 3, B - Tt);
   const k = FVEG[f] || ['carrot', 'tomato', 'cabbage', 'pumpkin', 'corn', 'eggplant', 'radish'][(c.ix + c.iy * 3) % 7];
+  X.save(); X.globalAlpha *= .2; X.fillStyle = '#000'; X.beginPath(); X.ellipse(1, r * .42, r * .42, r * .1, 0, 0, 6.29); X.fill(); X.restore();
   vegIcon(k, 0, -r * .06, r * 1.15);
   X.restore();
   X.strokeStyle = 'rgba(60,34,14,.35)'; X.lineWidth = 1.2; X.beginPath(); X.roundRect(L, Tt, Rr - L, B - Tt, rr); X.stroke();
+  for (const [nx, ny, ok] of [[L + 4, Tt + 4, !conn.u && !conn.l], [Rr - 4, Tt + 4, !conn.u && !conn.r], [L + 4, B - 4, !conn.d && !conn.l], [Rr - 4, B - 4, !conn.d && !conn.r]]) if (ok) circ('rgba(70,40,20,.55)', nx, ny, 1.3);
   if (c.gold) star(r * .45, -r * .45, 3.5, t * .05, '#fff');
   X.restore();
 }
@@ -2711,9 +2717,17 @@ function drawGame() {
   X.save(); X.translate(0, -T);
   const s = cs(), x0 = bx0(), y0 = by0(), bw = GN * s;
   // the loft floor
+  // the market stall: posts, a striped awning, a wooden counter
+  if (!LAND) { X.fillStyle = '#8a5a2a'; X.fillRect(x0 - 12, y0 - 40, 7, bw + 52); X.fillRect(x0 + bw + 5, y0 - 40, 7, bw + 52); X.fillStyle = 'rgba(255,255,255,.2)'; X.fillRect(x0 - 11, y0 - 40, 2, bw + 52); X.fillRect(x0 + bw + 6, y0 - 40, 2, bw + 52) }
   X.fillStyle = 'rgba(0,0,0,.22)'; X.beginPath(); X.roundRect(x0 - 2, y0 + 6, bw + 12, bw + 10, 12); X.fill();
-  X.fillStyle = '#a87440'; X.beginPath(); X.roundRect(x0 - 8, y0 - 8, bw + 16, bw + 16, 12); X.fill(); X.fillStyle = '#c8955a'; X.fillRect(x0 - 8, y0 - 8, bw + 16, 4);
-  for (let y = 0; y < GN; y++) for (let x = 0; x < GN; x++) { X.fillStyle = (x + y) % 2 ? '#f0dcb4' : '#e8d0a4'; X.fillRect(x0 + x * s, y0 + y * s, s, s); X.fillStyle = 'rgba(120,80,40,.15)'; X.fillRect(x0 + x * s, y0 + y * s + s - 1, s, 1); X.fillRect(x0 + x * s + s - 1, y0 + y * s, 1, s) }
+  const wg = X.createLinearGradient(0, y0 - 10, 0, y0 + bw + 10); wg.addColorStop(0, '#b8844a'); wg.addColorStop(1, '#8a5a2a'); X.fillStyle = wg; X.beginPath(); X.roundRect(x0 - 9, y0 - 9, bw + 18, bw + 18, 12); X.fill();
+  X.strokeStyle = 'rgba(60,30,10,.35)'; X.lineWidth = 1; for (let k = 1; k < 4; k++) { X.beginPath(); X.moveTo(x0 - 9, y0 - 9 + k * 2); X.lineTo(x0 + bw + 9, y0 - 9 + k * 2); X.stroke() }
+  for (const [nx, ny] of [[x0 - 4, y0 - 4], [x0 + bw + 4, y0 - 4], [x0 - 4, y0 + bw + 4], [x0 + bw + 4, y0 + bw + 4]]) { circ('#5a3a1a', nx, ny, 2.6); circ('#c8a070', nx - .6, ny - .6, 1) }
+  for (let y = 0; y < GN; y++) for (let x = 0; x < GN; x++) { const cx = x0 + x * s, cy = y0 + y * s; X.fillStyle = (x + y) % 2 ? '#f2e0bc' : '#ead4aa'; X.fillRect(cx, cy, s, s); X.fillStyle = 'rgba(120,80,40,.12)'; X.fillRect(cx, cy, s, 2.5); X.fillRect(cx, cy, 2, s); X.fillStyle = 'rgba(255,255,255,.35)'; X.fillRect(cx, cy + s - 1.5, s, 1.5); X.strokeStyle = 'rgba(160,110,60,.12)'; X.lineWidth = 1; X.beginPath(); X.moveTo(cx + 4, cy + s * .35 + (x % 3)); X.quadraticCurveTo(cx + s / 2, cy + s * .3, cx + s - 4, cy + s * .38); X.stroke() }
+  // the awning over the stall, with the score of the day on a chalk sign
+  if (!LAND) { const ay = y0 - 46, ah = 30; for (let k = 0; k < 10; k++) { const sx = x0 - 16 + k * (bw + 32) / 10, sw = (bw + 32) / 10; X.fillStyle = k % 2 ? '#fff6ea' : '#d83a32'; X.beginPath(); X.moveTo(sx, ay); X.lineTo(sx + sw, ay); X.lineTo(sx + sw, ay + ah); X.arc(sx + sw / 2, ay + ah, sw / 2, 0, M.PI); X.closePath(); X.fill() }
+    X.fillStyle = 'rgba(0,0,0,.15)'; X.fillRect(x0 - 16, ay, bw + 32, 4); X.fillStyle = '#8a5a2a'; X.fillRect(x0 - 18, ay - 4, bw + 36, 5);
+    const sw2 = 132; X.fillStyle = '#2a3a30'; X.beginPath(); X.roundRect(W / 2 - sw2 / 2, ay - 30, sw2, 26, 5); X.fill(); X.strokeStyle = '#a87440'; X.lineWidth = 3; X.stroke(); txt(`${lines} ligne${lines > 1 ? 's' : ''}` + (streak > 1 ? ` · ×${M.min(5, streak)}` : ''), W / 2, ay - 17, 13, '#f4f0e0', 'center', false) }
   // where the dragged piece would land
   const g = dragGrid();
   if (g && dragP) { const p = tray[dragP.i], ok = fits(p, g.gx, g.gy);
@@ -2727,19 +2741,24 @@ function drawGame() {
   if (mouse) { const mx = x0 + (mouse.x + .5) * s, my = y0 + (mouse.y + .5) * s - (mouse.hop > 0 ? M.sin(mouse.hop / 16 * M.PI) * 12 : 0); X.save(); X.translate(mx, my); X.fillStyle = '#9a9aa8'; X.beginPath(); X.ellipse(0, 3, s * .3, s * .22, 0, 0, 6.29); X.fill(); circ('#9a9aa8', s * .22, -1, s * .15); circ('#f4b0bc', s * .2, -s * .14, s * .07); circ('#f4b0bc', s * .32, -s * .12, s * .07); circ('#1d1d24', s * .3, -1, 1.3); line('#f4b0bc', 1.5, [-s * .3, 4, -s * .45, -2 + M.sin(t * .3) * 3]); X.restore(); txt(String(mouse.left), mx, my + s * .45, 10, '#fff') }
   for (const p of straw) { X.save(); X.globalAlpha = p.l / 34; X.translate(p.x, p.y); X.rotate(p.r); line('#f0d070', 1.6, [-4, 0, 4, 0]); X.restore() }
   // the tray of pieces
-  X.fillStyle = 'rgba(255,255,255,.28)'; X.beginPath(); if (LAND) X.roundRect(slotXY(0).x - 70, 30, 140, H - 44, 14); else X.roundRect(8, trayY(), W - 16, 92, 14); X.fill(); X.strokeStyle = 'rgba(255,255,255,.5)'; X.lineWidth = 2; X.stroke();
+  if (LAND) { X.fillStyle = 'rgba(255,255,255,.28)'; X.beginPath(); X.roundRect(slotXY(0).x - 70, 30, 140, H - 44, 14); X.fill() }
+  else { const ty = trayY(); X.fillStyle = 'rgba(0,0,0,.18)'; X.beginPath(); X.ellipse(W / 2, ty + 112, W * .42, 8, 0, 0, 6.29); X.fill();
+    for (const wx of [W * .18, W * .82]) { circ('#5a3a1a', wx, ty + 96, 15); circ('#a87440', wx, ty + 96, 11); for (let k = 0; k < 6; k++) { const a = k * 1.047 + t * .0; line('#5a3a1a', 2, [wx, ty + 96, wx + M.cos(a) * 11, ty + 96 + M.sin(a) * 11]) } circ('#3a2410', wx, ty + 96, 3) }
+    const cg = X.createLinearGradient(0, ty, 0, ty + 88); cg.addColorStop(0, '#c8955a'); cg.addColorStop(1, '#8a5a2a'); X.fillStyle = cg; X.beginPath(); X.roundRect(10, ty, W - 20, 88, 10); X.fill();
+    X.fillStyle = '#f4e4c4'; X.beginPath(); X.roundRect(16, ty + 6, W - 32, 76, 8); X.fill(); X.strokeStyle = 'rgba(120,80,40,.15)'; X.lineWidth = 1; for (let k = 1; k < 4; k++) { X.beginPath(); X.moveTo(16, ty + 6 + k * 19); X.lineTo(W - 16, ty + 6 + k * 19); X.stroke() }
+    line('#8a5a2a', 4, [10, ty + 40, -6, ty + 54]) }
   for (let i = 0; i < 3; i++) { const p = tray[i]; if (!p || (dragP && dragP.i === i)) continue; const sp = slotXY(i), can = (() => { for (let y = 0; y < GN; y++) for (let x = 0; x < GN; x++) if (fits(p, x, y)) return true; return false })(); drawPiece(p, sp.x, sp.y, s * pieceScale(), can ? 1 : .35) }
   if (dragP) { const p = tray[dragP.i], g2 = dragGrid(), w = M.max(...p.sh.map(c => c[0])) + 1, h = M.max(...p.sh.map(c => c[1])) + 1; drawPiece(p, g2.px + w * s / 2, g2.py + h * s / 2, s, .9) }
   // the fork power-up
   if (forks) { const fb = forkBtn(); X.save(); X.fillStyle = forkMode ? '#7dff8a' : 'rgba(20,16,40,.7)'; circ(forkMode ? '#2e6a46' : '#1c1838', fb.x, fb.y, 22); X.strokeStyle = '#e6b830'; X.lineWidth = 2; X.beginPath(); X.arc(fb.x, fb.y, 22, 0, 6.29); X.stroke(); txt('🔱', fb.x, fb.y + 1, 20, '#fff'); txt('×' + forks, fb.x + 18, fb.y + 18, 11, '#ffe066'); X.restore(); if (forkMode) txt('Touche une botte à retirer', W / 2, y0 - 16, 13, '#7dff8a') }
   // the polichinelle at the loft door
-  if (!LAND) { const px = W - 34, py = trayY() + 150, j = cheerT ? -M.abs(M.sin(t * .3)) * 10 : 0; X.save(); X.translate(px, py + j); X.scale(-.6, .6); drawPoli({ run: cheerT ? t * .25 : 0, idle: !cheerT }); X.restore() }
+  if (!LAND) { const px = W - 30, py = trayY() + 160, j = cheerT ? -M.abs(M.sin(t * .3)) * 10 : 0; X.save(); X.translate(px, py + j); X.scale(-.6, .6); drawPoli({ run: cheerT ? t * .25 : 0, idle: !cheerT }); X.restore() }
   if (overT) { X.save(); X.globalAlpha = M.min(.6, overT / 30); X.fillStyle = '#1c1838'; X.fillRect(x0, y0, bw, bw); X.restore(); txt('Plus de place !', W / 2, y0 + bw / 2, 24, COL.red) }
   X.restore();
 }
 function drawHud() {
   X.save(); X.translate(0, -T);
-  if (!LAND) txt(`${lines} ligne${lines > 1 ? 's' : ''}` + (streak > 1 ? ` · série ×${M.min(5, streak)}` : ''), W / 2, by0() - 18, 13, '#fff');
+  if (LAND) txt(`${lines} ligne${lines > 1 ? 's' : ''}`, bx0() - 60, H - 30, 14, '#fff');
   X.restore();
 }
 
