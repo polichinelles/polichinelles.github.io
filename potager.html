@@ -710,7 +710,7 @@ const P = { y: 0, vy: 0, jumps: 0, hold: false, duck: false, duckK: 0, squash: 0
 // ---- Le Potager : a match-3 in the vegetable garden ----
 const VEG = ['carotte', 'tomate', 'chou', 'aubergine', 'mais', 'citrouille'], VCOL = ['#f08a24', '#e8302a', '#5ab84a', '#7a3a9a', '#f2c230', '#e86a1a'];
 const VNAME = { carotte: 'carottes', tomate: 'tomates', chou: 'choux', aubergine: 'aubergines', mais: 'épis de maïs', citrouille: 'citrouilles' };
-let GW = 7, GH = 8, grid = [], sel = null, drag = null, anim = [], busy = 0, moves = 0, lvl = 0, goal = null, chain = 0, bunny = null, bunnyT = 0, pops = [], lvlT = 0, cheerT = 0, cleared = 0, swapA = null, failT = 0;
+let idleT = 0, hintMv = null, rainAt = -1, rainT = 0, butterflies = [], GW = 7, GH = 8, grid = [], sel = null, drag = null, anim = [], busy = 0, moves = 0, lvl = 0, goal = null, chain = 0, bunny = null, bunnyT = 0, pops = [], lvlT = 0, cheerT = 0, cleared = 0, swapA = null, failT = 0;
 function nTypes() { return lvl >= 6 ? 6 : 5 }
 function cellS() { return M.min((W - 12) / GW, (H - (LAND ? 70 : 230)) / GH) }
 function gx0() { return W / 2 - GW * cellS() / 2 }
@@ -740,6 +740,10 @@ function hasMove() {
   return false;
 }
 // weeds grow over a vegetable: it can't be moved or matched until a match next to it pulls them out
+function findMove() {
+  for (let r = 0; r < GH; r++) for (let c = 0; c < GW; c++) for (const [dc, dr] of [[1, 0], [0, 1]]) { const c2 = c + dc, r2 = r + dr; if (c2 >= GW || r2 >= GH || weedAt(c, r) || weedAt(c2, r2)) continue; const a = grid[r][c], b = grid[r2][c2]; grid[r][c] = b; grid[r2][c2] = a; const ok = findMatches().length > 0; grid[r][c] = a; grid[r2][c2] = b; if (ok) return [c, r, c2, r2] }
+  return null;
+}
 function weedAt(c, r) { const g = at(c, r); return !!(g && g.weed) }
 function weedCount() { let n = 0; for (const row of grid) for (const g of row) if (g && g.weed) n++; return n }
 function newLevel() {
@@ -750,22 +754,24 @@ function newLevel() {
   goal.need[t1] = 10 + lvl * 3; goal.got[t1] = 0;
   if (lvl >= 2) { goal.need[t2] = 8 + lvl * 2; goal.got[t2] = 0 }
   moves = M.max(16, 24 + lvl - (lvl >= 3 ? 0 : 4));
-  bunny = null; bunnyT = lvl >= 4 ? 4 : 999;
+  bunny = null; bunnyT = lvl >= 4 ? 4 : 999; idleT = 0; hintMv = null;
+  rainAt = lvl >= 2 && M.random() < .4 ? M.floor(rnd(4, moves - 6)) : -1;
   fillBoard();
   if (lvl >= 3) { const n = M.min(14, 3 + lvl * 2); let k = 0; for (let i = 0; i < n * 4 && k < n; i++) { const c = M.floor(M.random() * GW), r = GH - 1 - M.floor(M.random() * M.min(GH, 3 + lvl)); if (!grid[r][c].weed) { grid[r][c].weed = true; k++ } } goal.weeds = k }
   setAct(lvl - 1, false); actBanner = 0;
 }
 function goalDone() { for (const k in goal.need) if (goal.got[k] < goal.need[k]) return false; return !goal.weeds || weedCount() === 0 }
 // clear the matched cells, make the special tools, then let everything fall
-function resolve(first) {
-  const runs = findMatches(); if (!runs.length) return false;
-  chain++; const kill = new Set(), make = [];
+function resolve(first, extra) {
+  const runs = findMatches(); if (!runs.length && !extra) return false;
+  chain++; const kill = new Set(extra || []), make = [];
   // overlapping runs (L / T shapes) and long runs make tools
   const count = {}; for (const ru of runs) for (const [c, r] of ru.cells) count[c + ',' + r] = (count[c + ',' + r] || 0) + 1;
   for (const ru of runs) {
     const cross = ru.cells.find(([c, r]) => count[c + ',' + r] > 1), v = grid[ru.cells[0][1]][ru.cells[0][0]].v;
     let spot = (first && swapA && ru.cells.find(([c, r]) => (c === swapA[0] && r === swapA[1]) || (c === swapA[2] && r === swapA[3]))) || cross || ru.cells[M.floor(ru.cells.length / 2)];
-    if (ru.cells.length >= 5 || cross) make.push({ c: spot[0], r: spot[1], v, sp: 'scare' });
+    if (ru.cells.length >= 5 && !cross) make.push({ c: spot[0], r: spot[1], v, sp: 'cart' });
+    else if (cross) { if (!make.some(m => m.sp === 'scare' && m.c === spot[0] && m.r === spot[1])) make.push({ c: spot[0], r: spot[1], v, sp: 'scare' }) }
     else if (ru.cells.length === 4) make.push({ c: spot[0], r: spot[1], v, sp: ru.dir === 'h' ? 'rowW' : 'colW' });
     for (const [c, r] of ru.cells) kill.add(c + ',' + r);
   }
@@ -775,6 +781,7 @@ function resolve(first) {
     const add = (cc, rr) => { if (cc >= 0 && cc < GW && rr >= 0 && rr < GH) { const kk = cc + ',' + rr; kill.add(kk); queue.push(kk) } };
     if (cell.sp === 'rowW') { for (let i = 0; i < GW; i++) add(i, r); sfx.water(); pops.push({ k: 'row', r, l: 24 }) }
     else if (cell.sp === 'colW') { for (let i = 0; i < GH; i++) add(c, i); sfx.water(); pops.push({ k: 'col', c, l: 24 }) }
+    else if (cell.sp === 'cart') { for (let rr = 0; rr < GH; rr++) for (let cc = 0; cc < GW; cc++) if (grid[rr][cc] && grid[rr][cc].v === (cell.target ?? cell.v)) add(cc, rr); sfx.water(); sfx.boom(); flash = 4; pops.push({ k: 'cart', c, r, l: 30 }) }
     else if (cell.sp === 'scare') { for (let dc = -1; dc <= 1; dc++) for (let dr = -1; dr <= 1; dr++) add(c + dc, r + dr); sfx.boom(); shake = 6; pops.push({ k: 'boom', c, r, l: 26 }) }
   }
   let n = 0;
@@ -782,18 +789,19 @@ function resolve(first) {
   for (const k of kill) { const [c, r] = k.split(',').map(Number), cell = grid[r][c]; if (!cell) continue;
     if (make.some(m => m.c === c && m.r === r)) continue;
     if (cell.weed) { unweed(c, r); continue }
-    const { x, y } = cellXY(c, r); for (let i = 0; i < 4; i++) pops.push({ k: 'bit', x, y, vx: rnd(-2.5, 2.5), vy: rnd(-3, 0), col: VCOL[cell.v], l: 24 });
+    const { x, y } = cellXY(c, r); for (let i = 0; i < 4; i++) pops.push({ k: 'bit', x, y, vx: rnd(-2.5, 2.5), vy: rnd(-3, 0), col: VCOL[cell.v], l: 24 }); pops.push({ k: 'veg', v: cell.v, x, y, l: 14 });
+    if (cell.gold) { stars++; sfx.star(); popup(x, y - 20 - T, '★ Légume d’or !', '#ffe066') }
     if (goal.need[cell.v] !== undefined) goal.got[cell.v] = M.min(goal.need[cell.v], goal.got[cell.v] + 1);
     grid[r][c] = null; n++;
     for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (!kill.has((c + dc) + ',' + (r + dr))) unweed(c + dc, r + dr);
   }
   for (const m of make) { const cell = grid[m.r][m.c] || { v: m.v }; grid[m.r][m.c] = { v: m.v, sp: m.sp, dy: 0, sc: 1.4 }; }
   const pts = n * 10 * chain + make.length * 50; starPts += pts; cleared += n;
-  sfx.pop(M.min(6, chain)); if (chain >= 2) { cheerT = 40; const p = cellXY(GW / 2 - .5, GH / 2); popup(p.x, p.y - T, chain >= 4 ? `Récolte géante ! ×${chain}` : `Cascade ×${chain}`, '#ffe066') }
+  sfx.pop(M.min(6, chain)); if (chain >= 4) shake = 5; if (chain >= 2) { cheerT = 40; const p = cellXY(GW / 2 - .5, GH / 2); popup(p.x, p.y - T, chain >= 4 ? `Récolte géante ! ×${chain}` : `Cascade ×${chain}`, '#ffe066') }
   if (chain > PROF.stats.maxCombo) { PROF.stats.maxCombo = chain; checkUnlocks() }
   // gravity: vegetables fall, new ones come from the top
   for (let c = 0; c < GW; c++) { let wr = GH - 1; for (let r = GH - 1; r >= 0; r--) if (grid[r][c]) { const cell = grid[r][c]; if (wr !== r) { cell.dy -= (wr - r) * cellS(); grid[wr][c] = cell; grid[r][c] = null } wr-- }
-    for (let r = wr, k = 1; r >= 0; r--, k++) grid[r][c] = { v: rndVeg(), sp: null, dy: -(wr + 1) * cellS() - k * 6, sc: 1, gold: M.random() < .01 } }
+    for (let r = wr, k = 1; r >= 0; r--, k++) grid[r][c] = { v: rndVeg(), sp: null, dy: -(wr + 1) * cellS() - k * 6, sc: 1, gold: M.random() < .015 } }
   busy = 14;
   return true;
 }
@@ -808,10 +816,15 @@ function trySwap(c1, r1, c2, r2) {
   const s = cellS(); a.ox = (c1 - c2) * s; a.oy = (r1 - r2) * s; b.ox = (c2 - c1) * s; b.oy = (r2 - r1) * s;
   if (a.sp && b.sp) { a.sp = a.sp === 'scare' ? 'scare' : a.sp; grid[r2][c2] = { ...a }; for (let dc = -1; dc <= 1; dc++) for (let dr = -1; dr <= 1; dr++) { const cc = c2 + dc, rr = r2 + dr; if (at(cc, rr) && !(dc === 0 && dr === 0)) at(cc, rr).v = a.v } }
   chain = 0;
+  const cart = a.sp === 'cart' && !b.sp ? [a, c2, r2, b] : b.sp === 'cart' && !a.sp ? [b, c1, r1, a] : null;
+  if (cart) { cart[0].target = cart[3].v; moves--; idleT = 0; hintMv = null; resolve(true, [cart[1] + ',' + cart[2]]); afterMove(); return }
   if (!resolve(true)) { grid[r1][c1] = a; grid[r2][c2] = b; a.ox = (c2 - c1) * s; a.oy = (r2 - r1) * s; b.ox = (c1 - c2) * s; b.oy = (r1 - r2) * s; sfx.nope(); buzz(20); return }
-  moves--; buzz(8);
+  moves--; buzz(8); idleT = 0; hintMv = null; afterMove();
+}
+function afterMove() {
   if (bunnyT < 999) bunnyT--;
   if (bunny && !bunny.gone) bunny.left--;
+  if (rainAt >= 0 && moves === rainAt) { rainAt = -1; moves += 2; rainT = 150; popup(W / 2, gy0() + 40 - T, 'Averse ! +2 coups', '#9fd8f4'); sfx.water() }
 }
 
 let obs = [], items = [], parts = [];
@@ -2513,12 +2526,16 @@ function update() {
     if (cheerT > 0) cheerT--;
     // tiles slide into place
     let moving = false;
-    for (let r = 0; r < GH; r++) for (let c = 0; c < GW; c++) { const g = grid[r][c]; if (!g) continue; if (g.dy < 0) { g.dy = M.min(0, g.dy + 9 + (-g.dy) * .08); moving = true } if (g.ox) { g.ox *= .6; if (M.abs(g.ox) < .5) g.ox = 0; else moving = true } if (g.oy) { g.oy *= .6; if (M.abs(g.oy) < .5) g.oy = 0; else moving = true } if (g.sc > 1) g.sc = M.max(1, g.sc - .03) }
+    for (let r = 0; r < GH; r++) for (let c = 0; c < GW; c++) { const g = grid[r][c]; if (!g) continue; if (g.dy < 0) { g.dy = M.min(0, g.dy + 9 + (-g.dy) * .08); moving = true; if (g.dy === 0) g.land = 8 } if (g.land > 0) g.land--; if (g.ox) { g.ox *= .6; if (M.abs(g.ox) < .5) g.ox = 0; else moving = true } if (g.oy) { g.oy *= .6; if (M.abs(g.oy) < .5) g.oy = 0; else moving = true } if (g.sc > 1) g.sc = M.max(1, g.sc - .03) }
     if (busy > 0) busy--;
+    if (rainT > 0) rainT--;
+    if (!busy && !moving && !failT && lvlT <= 0) { if (++idleT > 360 && !hintMv) hintMv = findMove() }
+    if (butterflies.length < 3 && M.random() < .01) butterflies.push({ x: -10, y: rnd(20, H - 40), ph: rnd(0, 6), col: ['#ffb0e0', '#ffe066', '#9fd8f4'][M.floor(M.random() * 3)] });
+    for (const bf of butterflies) { bf.x += .7; bf.ph += .2; bf.y += M.sin(bf.ph * .3) * .6 } butterflies = butterflies.filter(bf => bf.x < W + 20);
     if (!busy && !moving) {
       if (resolve(false)) {}
       else if (!failT) {
-        if (goalDone()) { const bonus = moves * 40; starPts += bonus + 200; sfx.goal(); popup(W / 2, H * .4 - T, `Récolte réussie ! +${bonus + 200}`, '#ffe066'); newLevel() }
+        if (goalDone()) { const bonus = moves * 40, st = moves >= 8 ? 3 : moves >= 3 ? 2 : 1; starPts += bonus + 200 * st; sfx.goal(); popup(W / 2, H * .38 - T, '★'.repeat(st) + '☆'.repeat(3 - st), '#ffe066'); popup(W / 2, H * .44 - T, `Récolte réussie ! +${bonus + 200 * st}`, '#ffe066'); newLevel() }
         else if (moves <= 0) { failT = 1; sfx.nope(); popup(W / 2, H * .4 - T, 'Plus de coups !', '#ff8a8a') }
         else if (!hasMove()) { popup(W / 2, H * .45 - T, 'On retourne la terre !', '#fff'); const wd = []; for (let r = 0; r < GH; r++) for (let c = 0; c < GW; c++) if (grid[r][c].weed) wd.push([c, r]); fillBoard(); for (const [c, r] of wd) grid[r][c].weed = true }
       }
@@ -2651,7 +2668,7 @@ function render() {
       txt('Le Potager', W / 2, 76, 17, '#fff');
       if (M.floor(t / 30) % 2 === 0) txt('Touche l’écran pour jouer', mx, 136, 17, '#fff');
       txt('Fais glisser un légume vers son voisin pour en aligner 3', mx, 166, 13, '#ddd', 'center', false);
-      txt('4 alignés = arrosoir (une ligne) · 5 ou en L = épouvantail', mx, 184, 13, '#ddd', 'center', false);
+      txt('4 = arrosoir · 5 en ligne = brouette · en L ou en T = épouvantail', mx, 184, 13, '#ddd', 'center', false);
       txt('Remplis l’objectif avant la fin des coups · chasse le lapin !', mx, 214, 13, '#ffe9a0', 'center', false);
       if (best) txt('Ton record : ' + best, mx, 252, 14, COL.yellow);
       drawBoard(W - 95, 110, 5, true);
@@ -2662,7 +2679,7 @@ function render() {
     txt('Le Potager', W / 2, ty + 32, 18, '#fff');
     if (M.floor(t / 30) % 2 === 0) txt('Touche l’écran pour jouer', W / 2, G + 34, 17, '#fff');
     txt('Fais glisser un légume vers son voisin pour en aligner 3', W / 2, G + 62, W < 320 ? 11.5 : 13, '#ddd', 'center', false);
-    txt('4 alignés = arrosoir (une ligne) · 5 ou en L = épouvantail', W / 2, G + 80, W < 320 ? 11.5 : 13, '#ddd', 'center', false);
+    txt('4 = arrosoir · 5 en ligne = brouette · en L ou en T = épouvantail', W / 2, G + 80, W < 320 ? 11.5 : 13, '#ddd', 'center', false);
     if (T > 80) txt('Remplis l’objectif avant la fin des coups · chasse le lapin !', W / 2, G + 106, W < 320 ? 11.5 : 13, '#ffe9a0', 'center', false);
     if (T > 80) { if (best) txt('Ton record : ' + best, W / 2, G + 134, 14, COL.yellow); (boardStatus === 'ok' && board.length ? txt(`🥇 Meilleur joueur : ${board[0].name} (${board[0].score})`, W / 2, G + 160, 14, '#ffe9a0', 'center', false) : 0) }
     }
@@ -2705,6 +2722,11 @@ function drawStage() {
   X.save(); X.translate(0, -T);
   const g = X.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#8ac8f0'); g.addColorStop(.25, '#c8e8f4'); g.addColorStop(.26, '#7ab85a'); g.addColorStop(1, '#5a9a3e'); X.fillStyle = g; X.fillRect(0, 0, W, H);
   for (let i = 0; i < 30; i++) { const x = (i * 71.3) % W, y = H * .3 + (i * 43.1) % (H * .7); if (i % 5 === 0) { circ('#fff', x, y, 2); circ('#f2c230', x, y, .9) } }
+  // the garden: a fence, a shed, sunflowers
+  const fy = H * .26; X.fillStyle = '#c8a878'; X.fillRect(0, fy - 2, W, 4); for (let x = 6; x < W; x += 18) { X.fillStyle = '#e8d8b8'; X.beginPath(); X.moveTo(x - 4, fy + 22); X.lineTo(x - 4, fy - 14); X.lineTo(x, fy - 19); X.lineTo(x + 4, fy - 14); X.lineTo(x + 4, fy + 22); X.fill() } X.fillStyle = '#c8a878'; X.fillRect(0, fy + 8, W, 3);
+  X.fillStyle = '#8a5a3a'; X.fillRect(W - 70, fy - 46, 56, 46); poly('#6a3a2a', [W - 76, fy - 44, W - 42, fy - 70, W - 8, fy - 44]); X.fillStyle = '#5a3a24'; X.fillRect(W - 50, fy - 30, 16, 30); circ('#f2c230', W - 37, fy - 15, 1.5);
+  for (const sx of [24, 56]) { const sw = M.sin(t * .02 + sx) * .06; X.save(); X.translate(sx, fy + 20); X.rotate(sw); line('#4a8a2a', 3, [0, 0, 0, -56]); X.fillStyle = '#5aa04a'; X.beginPath(); X.ellipse(-8, -26, 8, 4, -.5, 0, 6.29); X.fill(); for (let k = 0; k < 12; k++) { X.save(); X.translate(0, -60); X.rotate(k * .52); X.fillStyle = '#f2c230'; X.beginPath(); X.ellipse(0, -10, 3.5, 7, 0, 0, 6.29); X.fill(); X.restore() } circ('#6a4220', 0, -60, 7); X.restore() }
+  if (rainT > 0) { X.save(); X.globalAlpha = M.min(1, rainT / 30) * .5; X.fillStyle = '#5a6a8a'; X.fillRect(0, 0, W, H); X.strokeStyle = 'rgba(200,220,255,.8)'; X.lineWidth = 1.2; for (let i = 0; i < 60; i++) { const rx = (i * 53 + t * 4) % W, ry = (i * 97 + t * 12) % H; X.beginPath(); X.moveTo(rx, ry); X.lineTo(rx - 3, ry + 12); X.stroke() } X.restore() }
   X.save(); X.globalCompositeOperation = 'soft-light'; X.globalAlpha = .4; X.fillStyle = `rgb(${AMB.spot})`; X.fillRect(0, 0, W, H); X.restore();
   X.restore();
 }
@@ -2742,6 +2764,7 @@ function drawTool(sp, x, y, s) {
   X.save(); X.translate(x, y); const k = s / 40; X.scale(k, k);
   X.globalAlpha = .9;
   if (sp === 'rowW' || sp === 'colW') { X.save(); if (sp === 'colW') X.rotate(M.PI / 2); X.fillStyle = '#4a8ac8'; X.beginPath(); X.roundRect(-9, -2, 14, 12, 3); X.fill(); line('#4a8ac8', 3, [5, 2, 15, -6]); circ('#9ad0f4', 16, -7, 3); X.strokeStyle = '#2a5a8a'; X.lineWidth = 2; X.beginPath(); X.arc(-2, -2, 6, M.PI, 0); X.stroke(); X.restore(); for (const d of [-1, 1]) txt(sp === 'rowW' ? (d < 0 ? '◀' : '▶') : (d < 0 ? '▲' : '▼'), sp === 'rowW' ? d * 16 : 0, sp === 'colW' ? d * 16 : 0, 9, '#fff', 'center', false) }
+  else if (sp === 'cart') { X.fillStyle = '#8a5a2a'; X.beginPath(); X.moveTo(-14, -6); X.lineTo(12, -6); X.lineTo(8, 6); X.lineTo(-10, 6); X.closePath(); X.fill(); X.fillStyle = '#a8753a'; X.fillRect(-14, -8, 26, 3); circ('#3a3a44', 8, 9, 5); circ('#9aa4b4', 8, 9, 2); line('#6a4220', 2.5, [-12, -4, -20, -12, -12, -4, -16, 8]); for (const [vx, vy, vc] of [[-6, -10, '#f08a24'], [0, -12, '#e8302a'], [5, -10, '#5ab84a']]) circ(vc, vx, vy, 3.5) }
   else { X.fillStyle = '#8a5a2a'; X.fillRect(-1.5, -6, 3, 22); X.fillRect(-12, 0, 24, 3); circ('#f4d8a8', 0, -10, 6); X.fillStyle = '#c8302a'; X.beginPath(); X.moveTo(-8, -12); X.lineTo(0, -22); X.lineTo(8, -12); X.closePath(); X.fill(); X.fillStyle = '#4a6ac8'; X.fillRect(-8, -4, 16, 10); circ('#1d1d24', -2, -10, 1); circ('#1d1d24', 2, -10, 1) }
   X.restore();
 }
@@ -2752,16 +2775,21 @@ function drawGame() {
   // wooden frame and soil
   X.fillStyle = 'rgba(0,0,0,.25)'; X.beginPath(); X.roundRect(x0 - 4, y0 - 2, bw + 12, bh + 12, 12); X.fill();
   X.fillStyle = '#8a5a2a'; X.beginPath(); X.roundRect(x0 - 7, y0 - 7, bw + 14, bh + 14, 12); X.fill();
+  X.fillStyle = '#a8753a'; X.fillRect(x0 - 7, y0 - 7, bw + 14, 4); for (const [px, py] of [[x0 - 7, y0 - 7], [x0 + bw + 7, y0 - 7], [x0 - 7, y0 + bh + 7], [x0 + bw + 7, y0 + bh + 7]]) { X.fillStyle = '#6a4220'; X.beginPath(); X.roundRect(px - 6, py - 6, 12, 12, 3); X.fill(); circ('#c8a060', px, py, 2.5) }
   X.fillStyle = '#6a4220'; X.beginPath(); X.roundRect(x0 - 3, y0 - 3, bw + 6, bh + 6, 9); X.fill();
-  for (let r = 0; r < GH; r++) for (let c = 0; c < GW; c++) { X.fillStyle = (r + c) % 2 ? '#8a6038' : '#7a5230'; X.fillRect(x0 + c * s, y0 + r * s, s, s) }
+  for (let r = 0; r < GH; r++) for (let c = 0; c < GW; c++) { X.fillStyle = (r + c) % 2 ? '#8a6038' : '#7a5230'; X.fillRect(x0 + c * s, y0 + r * s, s, s); X.fillStyle = 'rgba(0,0,0,.08)'; X.fillRect(x0 + c * s, y0 + r * s + s * .55, s, 2); X.fillRect(x0 + c * s, y0 + r * s + s * .8, s, 2) }
   X.save(); X.beginPath(); X.rect(x0, y0, bw, bh); X.clip();
   for (let r = 0; r < GH; r++) for (let c = 0; c < GW; c++) {
     const g = grid[r][c]; if (!g) continue;
     const p = cellXY(c, r), x = p.x + (g.ox || 0), y = p.y + g.dy + (g.oy || 0);
-    const isSel = sel && sel[0] === c && sel[1] === r, bob = isSel ? M.sin(t * .3) * 2 : 0;
+    const isSel = sel && sel[0] === c && sel[1] === r, hint = hintMv && ((hintMv[0] === c && hintMv[1] === r) || (hintMv[2] === c && hintMv[3] === r)), bob = isSel ? M.sin(t * .3) * 2 : hint ? M.sin(t * .4) * 3 : 0;
+    X.save(); X.globalAlpha = .18; X.fillStyle = '#000'; X.beginPath(); X.ellipse(x + 2, y + s * .3, s * .3, s * .08, 0, 0, 6.29); X.fill(); X.restore();
+    if (g.land > 0) { X.save(); X.translate(x, y + s * .35); X.scale(1 + M.sin(g.land / 8 * M.PI) * .12, 1 - M.sin(g.land / 8 * M.PI) * .14); X.translate(-x, -y - s * .35) }
     if (isSel) { X.fillStyle = 'rgba(255,230,120,.35)'; X.beginPath(); X.roundRect(p.x - s / 2 + 2, p.y - s / 2 + 2, s - 4, s - 4, 6); X.fill() }
     if (!g.sp) drawVeg(g.v, x, y + bob, s * .82 * g.sc, g.gold);
+    if (g.gold && !g.sp) star(x + s * .3, y - s * .3, 4, t * .05, '#ffe066');
     if (g.sp) { X.save(); X.globalAlpha = .85; circ('#fff8e0', x, y, s * .42); X.restore(); drawVeg(g.v, x - s * .18, y + s * .14, s * .45, g.gold); drawTool(g.sp, x + s * .06, y - s * .04, s * .8) }
+    if (g.land > 0) X.restore();
     if (g.weed) { X.fillStyle = 'rgba(40,80,20,.55)'; X.beginPath(); X.roundRect(x - s / 2 + 2, y - s / 2 + 2, s - 4, s - 4, 6); X.fill(); for (let i = 0; i < 7; i++) { const a = i / 7 * 6.28, sw = M.sin(t * .05 + i + c) * 2; line(i % 2 ? '#3a7a2a' : '#4a9a3a', 2.5, [x + M.cos(a) * s * .18, y + s * .38, x + M.cos(a) * s * .36 + sw, y - s * .32 + M.sin(a) * 4]) } }
   }
   X.restore();
@@ -2771,9 +2799,12 @@ function drawGame() {
     if (p.k === 'bit') circ(p.col, p.x, p.y, 3);
     else if (p.k === 'row') { X.fillStyle = 'rgba(154,208,244,.7)'; X.fillRect(x0, y0 + p.r * s + s * .2, bw, s * .6) }
     else if (p.k === 'col') { X.fillStyle = 'rgba(154,208,244,.7)'; X.fillRect(x0 + p.c * s + s * .2, y0, s * .6, bh) }
+    else if (p.k === 'veg') { const k = 1 + (14 - p.l) / 14 * .5; drawVeg(p.v, p.x, p.y, s * .82 * k) }
+    else if (p.k === 'cart') { const c = cellXY(p.c, p.r); X.strokeStyle = '#ffe066'; X.lineWidth = 4; X.beginPath(); X.arc(c.x, c.y, s * (3 - p.l / 30 * 2.5), 0, 6.29); X.stroke() }
     else if (p.k === 'boom') { const c = cellXY(p.c, p.r); circ('rgba(255,220,120,.6)', c.x, c.y, s * (1.6 - p.l / 26 * .6)) }
     X.restore();
   }
+  for (const bf of butterflies) { const fl = M.abs(M.sin(bf.ph)) * 5; X.fillStyle = bf.col; X.beginPath(); X.ellipse(bf.x - 3, bf.y, 4, fl + 1, -.4, 0, 6.29); X.ellipse(bf.x + 3, bf.y, 4, fl + 1, .4, 0, 6.29); X.fill(); line('#2a2230', 1, [bf.x, bf.y - 3, bf.x, bf.y + 3]) }
   // the bunny
   if (bunny) { const p = cellXY(bunny.c, bunny.r), hop = bunny.hop > 0 ? -M.sin(bunny.hop / 20 * M.PI) * 14 : M.abs(M.sin(t * .1)) * -2, al = bunny.gone ? bunny.gone / 30 : 1;
     X.save(); X.globalAlpha = al; X.translate(p.x, p.y + hop); const k = s / 40; X.scale(k, k);
@@ -2781,7 +2812,7 @@ function drawGame() {
     X.fillStyle = '#f4b0bc'; X.beginPath(); X.ellipse(-4, -20, 1.5, 6, -.2, 0, 6.29); X.ellipse(4, -20, 1.5, 6, .2, 0, 6.29); X.fill(); circ('#1d1d24', -3, -7, 1.4); circ('#1d1d24', 3, -7, 1.4); circ('#f48aa0', 0, -4, 1.5);
     X.restore(); if (!bunny.gone) txt(`🐰 ${bunny.left}`, p.x, p.y - s * .7, 11, '#fff') }
   // the polichinelle gardener below the board
-  if (!LAND) { const px = W - 30, py = y0 + bh + 80; X.save(); X.translate(px, py); X.scale(-.5, .5); drawPoli({ run: cheerT ? t * .25 : 0, idle: !cheerT }); X.restore() }
+  if (!LAND) { const px = W - 34, py = y0 + bh + 96, j = cheerT ? -M.abs(M.sin(t * .3)) * 8 : 0; X.save(); X.translate(px, py + j); X.scale(-.62, .62); drawPoli({ run: cheerT ? t * .25 : 0, idle: !cheerT }); X.restore(); X.save(); X.translate(px - 22, py - 30 + j); X.rotate(cheerT ? -.6 : -.2); X.fillStyle = '#4a8ac8'; X.beginPath(); X.roundRect(-8, -6, 14, 12, 3); X.fill(); line('#4a8ac8', 3, [-6, -2, -16, -10]); X.restore(); if (cheerT) for (let i = 0; i < 3; i++) circ('#9ad0f4', px - 40 - i * 4, py - 42 + ((t * 2 + i * 6) % 18), 1.8) }
   if (lvlT > 0) { X.save(); X.globalAlpha = M.min(1, lvlT / 20); X.fillStyle = 'rgba(20,16,40,.6)'; X.beginPath(); X.roundRect(W / 2 - 130, y0 + bh / 2 - 50, 260, 100, 14); X.fill(); txt(`Niveau ${lvl}`, W / 2, y0 + bh / 2 - 22, 26, COL.yellow); txt(goalText(), W / 2, y0 + bh / 2 + 8, 12, '#fff', 'center', false); txt(`en ${moves} coups`, W / 2, y0 + bh / 2 + 28, 12, '#ffe680', 'center', false); X.restore() }
   X.restore();
 }

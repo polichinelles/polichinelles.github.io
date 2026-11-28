@@ -708,7 +708,7 @@ const BATTEN = 44;                   // lighting bar the spotlights hang from
 const HANG_GAP = 62;                 // free space under a hanging spotlight
 const P = { y: 0, vy: 0, jumps: 0, hold: false, duck: false, duckK: 0, squash: 0, run: 0, lastStep: 0 };
 // ---- Le Grenier à foin : throw hay bales into the barn loft ----
-let bale = null, aim = null, readyT = 0, hearts = 3, made = 0, lvl = 1, streak = 0, wind = 0, WIN = null, hen = null, crow = null, bellT = 0, bits = [], trail = [], heapN = 0, cheerT = 0;
+let WIN2 = null, hook = null, xxl = 0, throwT = 0, straws = [], puffs = [], throws = 0, bale = null, aim = null, readyT = 0, hearts = 3, made = 0, lvl = 1, streak = 0, wind = 0, WIN = null, hen = null, crow = null, bellT = 0, bits = [], trail = [], heapN = 0, cheerT = 0;
 function floorY() { return H - (LAND ? 34 : 64) }
 function launchP() { return { x: W * (LAND ? .12 : .14) + 20, y: floorY() - 46 } }
 function barnX() { return W - (LAND ? 170 : 104) }
@@ -718,24 +718,34 @@ function vMax() { return LAND ? 13.5 : 12.5 }
 const GRAV = .24;
 // a new target for each bale: higher or lower, moving from level 3, smaller and smaller
 function newWindow() {
-  const top = roofY() + 46, bot = floorY() - 90, wh = M.max(34, 74 - lvl * 4);
-  WIN = { y: rnd(top + wh / 2, bot - wh / 2), h: wh, base: 0, amp: lvl >= 3 ? M.min(50, 12 + lvl * 4) : 0, sp: .012 + lvl * .002, ph: rnd(0, 6) };
+  const top = roofY() + 46, bot = floorY() - 90, wh = M.max(34, 74 - lvl * 4) * (xxl > 0 ? 1.6 : 1);
+  WIN = { y: rnd(top + wh / 2, bot - wh / 2), h: wh, base: 0, amp: lvl >= 3 && !xxl ? M.min(50, 12 + lvl * 4) : 0, sp: .012 + lvl * .002, ph: rnd(0, 6) };
   WIN.base = WIN.y;
+  // from level 5: a little window right under the roof, worth double
+  WIN2 = lvl >= 5 ? { y: roofY() + 22, h: M.max(26, 40 - (lvl - 5) * 2), base: roofY() + 22, amp: 0, sp: 0, ph: 0, top: true } : null;
+  if (WIN2 && WIN.y - WIN.h / 2 < WIN2.y + WIN2.h / 2 + 14) { WIN.base = WIN.y = M.min(bot - wh / 2, WIN2.y + WIN2.h / 2 + 16 + wh / 2) }
+  // from level 4: the hay hook swings in front of the window
+  hook = lvl >= 4 ? { len: 40 + rnd(0, 30), ph: rnd(0, 6), sp: .03 + lvl * .003 } : null;
   wind = lvl >= 2 ? rnd(-1, 1) * M.min(.05, .012 + lvl * .005) : 0;
 }
-function winY() { return WIN.base + M.sin(t * WIN.sp + WIN.ph) * WIN.amp }
+function winY(w = WIN) { return w.base + M.sin(t * w.sp + w.ph) * w.amp }
+function hookPos() { const ax = barnX() - 30, ay = roofY() + 6, a = M.sin(t * hook.sp + hook.ph) * .7; return { ax, ay, x: ax + M.sin(a) * hook.len * 1.6, y: ay + M.cos(a) * hook.len * 2.4 } }
+function skyK() { return M.min(3, M.floor((lvl - 1) / 2)) } // day, golden hour, sunset, night
 function previewN() { return M.max(6, 30 - lvl * 2) }
-function throwBale(vx, vy) { const L = launchP(); bale = { x: L.x, y: L.y, vx, vy, rot: 0, vr: rnd(.08, .16), r: 11, st: 'fly', hitFrame: false }; trail = []; sfx.whoosh(); buzz(10) }
+function throwBale(vx, vy) { const L = launchP(); throws++; throwT = 16; bale = { x: L.x, y: L.y, vx, vy, rot: 0, vr: rnd(.08, .16), r: 11, st: 'fly', hitFrame: false, gold: lvl >= 2 && (throws % 7 === 0 || M.random() < .08) }; trail = []; sfx.whoosh(); buzz(10) }
 function miss(why) {
   hearts--; streak = 0; combo = 0; sfx.thud(); buzz([40, 30, 60]); shake = 5;
   popup(bale.x, bale.y - 30 - T, why, '#ff8a8a');
   for (let i = 0; i < 12; i++) bits.push({ x: bale.x, y: bale.y, vx: rnd(-2.5, 2.5), vy: rnd(-3, 0), l: 40 });
 }
-function scored(perfect) {
-  made++; streak++; combo = streak; const mult = M.min(5, 1 + M.floor(streak / 3)), pts = (perfect ? 200 : 100) * mult;
+function scored(perfect, top) {
+  made++; streak++; combo = streak; const mult = M.min(5, 1 + M.floor(streak / 3)), pts = (perfect ? 200 : 100) * mult * (top ? 2 : 1) * (bale.gold ? 3 : 1);
+  if (bale.gold) { stars++; sfx.star() }
+  for (let i = 0; i < 16; i++) puffs.push({ x: barnX() + 8, y: bale.y, vx: rnd(-3, .5), vy: rnd(-2.5, 1), l: 34, k: bale.gold ? '#ffe066' : '#f0d070' });
+  if (xxl > 0) xxl--; if (streak > 0 && streak % 5 === 0) { xxl = 1; popup(W / 2, H * .36 - T, 'Lucarne XXL pour la prochaine !', '#7dff8a') }
   starPts += pts; heapN = M.min(12, heapN + 1); cheerT = 40;
   if (perfect) { sfx.swish(); flash = 3; buzz([20, 20, 40]) } else { sfx.inloft(); buzz(15) }
-  popup(barnX() - 30, winY() - 30 - T, (perfect ? 'Panier ! ' : 'Dans le grenier ! ') + '+' + pts + (mult > 1 ? ' ×' + mult : ''), perfect ? '#ffe066' : '#fff');
+  popup(barnX() - 30, bale.y - 30 - T, (bale.gold ? 'Botte d’or ! ' : top ? 'Tout en haut ! ' : perfect ? 'Panier ! ' : 'Dans le grenier ! ') + '+' + pts + (mult > 1 ? ' ×' + mult : ''), perfect || bale.gold ? '#ffe066' : '#fff');
   if (streak > PROF.stats.maxCombo) { PROF.stats.maxCombo = streak; checkUnlocks() }
   if (made % 5 === 0) { lvl++; setAct(lvl - 1, false); actBanner = 0; popup(W / 2, H * .3 - T, `Niveau ${lvl} !`, '#ffe066') }
 }
@@ -749,7 +759,7 @@ function reset() {
   score = 0; stars = 0; dist = 0; speed = 5; nextObs = 260; nextStar = 400; paused = false; resumeT = 0;
   fellIn = null; fallY = 0; playT = 0; power = null; slowK = 1; combo = 0; starPts = 0; bonusPts = 0; nextPow = rnd(1500, 2400); popups = []; setAct(0, true); actBanner = 0;
   obs = []; items = []; parts = []; shake = 0; flash = 0;
-  bale = null; aim = null; readyT = 20; hearts = 3; made = 0; lvl = 1; streak = 0; bits = []; trail = []; heapN = 0; cheerT = 0; hen = null; crow = null; bellT = 0;
+  WIN2 = null; hook = null; xxl = 0; throwT = 0; straws = []; puffs = []; throws = 0; bale = null; aim = null; readyT = 20; hearts = 3; made = 0; lvl = 1; streak = 0; bits = []; trail = []; heapN = 0; cheerT = 0; hen = null; crow = null; bellT = 0;
   newWindow();
 
   Object.assign(P, { y: 0, vy: 0, jumps: 0, hold: false, duck: false, duckK: 0, squash: 0, run: 0, lastStep: 0 });
@@ -2454,7 +2464,9 @@ function update() {
       if (crow && M.hypot(b.x - crow.x, b.y - crow.y) < 16) { starPts += 80; sfx.caw(); popup(crow.x, crow.y - 20 - T, 'Croâ ! +80', '#ffe066'); crow = null }
       const bellX = bx + (W - bx) / 2, bellY = ry - 52; if (!bellT && M.hypot(b.x - bellX, b.y - bellY) < 15) { bellT = 60; starPts += 100; sfx.bell(); popup(bellX, bellY - 20 - T, 'Ding ! +100', '#ffe066') }
       // the barn wall with its loft window
-      if (px + b.r < bx && b.x + b.r >= bx) {
+      if (hook) { const hp = hookPos(); if (M.hypot(b.x - hp.x, b.y - hp.y) < b.r + 7) { b.vx = -M.abs(b.vx) * .5 - 1; b.vy = -1.5; sfx.thud(); popup(hp.x, hp.y - 18 - T, 'Le crochet !', '#ffb060'); buzz(20) } }
+      if (px + b.r < bx && b.x + b.r >= bx && WIN2 && M.abs(b.y - WIN2.y) < WIN2.h / 2 - b.r * .4) { b.st = 'in'; b.inT = 0; scored(M.abs(b.y - WIN2.y) < WIN2.h * .16, true) }
+      else if (px + b.r < bx && b.x + b.r >= bx) {
         if (b.y > wy - half && b.y < wy + half) {
           const edge = M.min(b.y - (wy - half), (wy + half) - b.y);
           if (edge < b.r * .55) { b.vx = -M.abs(b.vx) * .45; b.x = bx - b.r; popup(bx, b.y - 18 - T, 'Rebond !', '#ffb060'); sfx.thud() }
@@ -2466,6 +2478,11 @@ function update() {
     } else if (bale && bale.st === 'fall') { const b = bale; b.vy += GRAV; b.x += b.vx; b.y += b.vy; b.rot += .05; if (b.y > floorY() - b.r) { b.y = floorY() - b.r; b.st = 'ground'; miss('Contre le mur !') } }
     else if (bale && bale.st === 'in') { if (++bale.inT > 20) { bale = null; readyT = 26; newWindow() } }
     else if (bale && bale.st === 'ground') { bale.gT = (bale.gT || 0) + 1; if (bale.gT > 40) { bale = null; readyT = 20; if (hearts > 0) newWindow() } }
+    if (throwT > 0) throwT--;
+    if (M.random() < .06 + M.abs(wind) * 4) straws.push({ x: wind < 0 ? W + 10 : wind > 0 ? -10 : rnd(0, W), y: rnd(40, floorY() - 20), vx: wind * 90 + rnd(-.3, .3) + (wind === 0 ? 0 : M.sign(wind) * .6), vy: rnd(-.2, .3), r: rnd(0, 6), l: 400 });
+    for (const p of straws) { p.x += p.vx; p.y += p.vy + M.sin((t + p.r * 40) * .05) * .3; p.r += .05; p.l-- } straws = straws.filter(p => p.l > 0 && p.x > -20 && p.x < W + 20).slice(-28);
+    for (const p of puffs) { p.x += p.vx; p.y += p.vy; p.vy += .08; p.l-- } puffs = puffs.filter(p => p.l > 0);
+    if (bale && bale.st === 'fly' && playT % 2 === 0) puffs.push({ x: bale.x, y: bale.y, vx: rnd(-.6, .6), vy: rnd(-.2, .6), l: 18, k: bale.gold ? '#ffe066' : '#e8c860' });
     for (const p of bits) { p.x += p.vx; p.y += p.vy; p.vy += .15; p.l-- } bits = bits.filter(p => p.l > 0);
     for (const p of trail) p.l--; trail = trail.filter(p => p.l > 0);
     score = starPts;
@@ -2637,21 +2654,32 @@ addEventListener('pointerup', aimUp); addEventListener('pointercancel', e => { i
 // ---------- the farmyard ----------
 function drawStage() {
   X.save(); X.translate(0, -T);
-  const g = X.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#7ab8e8'); g.addColorStop(.7, '#c8e4f4'); g.addColorStop(1, '#f4e8c8'); X.fillStyle = g; X.fillRect(0, 0, W, H);
-  circ('#fff3a0', W * .18, LAND ? 50 : 120, 20);
+  // the sky changes with the levels: day, golden hour, sunset, night
+  const SK = [['#6ab0e8', '#c8e4f4', '#f4e8c8'], ['#7aa8d8', '#f4d8a0', '#f8c880'], ['#4a5aa0', '#e8806a', '#f8b060'], ['#141838', '#2a2a5a', '#4a3a6a']][skyK()];
+  const g = X.createLinearGradient(0, 0, 0, H); g.addColorStop(0, SK[0]); g.addColorStop(.7, SK[1]); g.addColorStop(1, SK[2]); X.fillStyle = g; X.fillRect(0, 0, W, H);
+  if (skyK() === 3) { for (let i = 0; i < 40; i++) { X.globalAlpha = .4 + .4 * M.sin(t * .05 + i); circ('#fff', (i * 97.3) % W, (i * 53.7) % (H * .5), i % 5 ? .9 : 1.5) } X.globalAlpha = 1; circ('#fff6d0', W * .2, LAND ? 50 : 120, 16); circ(SK[0], W * .2 + 6, (LAND ? 50 : 120) - 4, 13) }
+  else { const sy = (LAND ? 50 : 120) + skyK() * 40; X.save(); X.globalAlpha = .35; circ(skyK() ? '#ffb060' : '#fff3a0', W * .18, sy, 34); X.restore(); circ(skyK() === 2 ? '#ff8a4a' : '#fff3a0', W * .18, sy, 20) }
   for (let i = 0; i < 4; i++) { const cx = ((i * 140 + t * .15 * (1 + i * .3)) % (W + 120)) - 60, cy = 40 + i * 30 + (LAND ? 0 : 60); X.fillStyle = 'rgba(255,255,255,.85)'; X.beginPath(); X.arc(cx, cy, 14, 0, 6.29); X.arc(cx + 14, cy - 6, 16, 0, 6.29); X.arc(cx + 30, cy, 12, 0, 6.29); X.fill() }
   const fy = floorY();
-  X.fillStyle = '#8ac06a'; X.beginPath(); X.moveTo(0, fy - 60); X.quadraticCurveTo(W * .3, fy - 110, W * .6, fy - 50); X.lineTo(W, fy - 70); X.lineTo(W, fy); X.lineTo(0, fy); X.fill();
-  X.fillStyle = '#6aa84a'; X.fillRect(0, fy, W, H - fy); X.fillStyle = '#5a9a3e'; X.fillRect(0, fy, W, 4);
+  const night = skyK() === 3, hill = night ? '#2a4a3a' : skyK() === 2 ? '#7a9a5a' : '#8ac06a';
+  X.fillStyle = night ? '#1e3a2e' : '#a8cc84'; X.beginPath(); X.moveTo(0, fy - 90); X.quadraticCurveTo(W * .2, fy - 140, W * .45, fy - 96); X.quadraticCurveTo(W * .7, fy - 70, W, fy - 110); X.lineTo(W, fy); X.lineTo(0, fy); X.fill();
+  // a windmill on the hill, turning with the wind
+  const mx = W * .42, my = fy - 118; X.fillStyle = night ? '#3a3a4a' : '#e8dcc8'; X.beginPath(); X.moveTo(mx - 9, my + 40); X.lineTo(mx - 6, my); X.lineTo(mx + 6, my); X.lineTo(mx + 9, my + 40); X.fill(); poly(night ? '#4a2a2a' : '#a83a2a', [mx - 9, my + 2, mx, my - 9, mx + 9, my + 2]);
+  X.save(); X.translate(mx, my); X.rotate(t * (.01 + M.abs(wind) * 1.2) * (wind < 0 ? -1 : 1)); for (let k = 0; k < 4; k++) { X.rotate(1.57); X.fillStyle = night ? '#6a6a7a' : '#fff'; X.fillRect(-2, 2, 4, 24); X.strokeStyle = 'rgba(0,0,0,.25)'; X.strokeRect(-2, 2, 4, 24) } circ('#5a3a24', 0, 0, 2.5); X.restore();
+  X.fillStyle = hill; X.beginPath(); X.moveTo(0, fy - 60); X.quadraticCurveTo(W * .3, fy - 110, W * .6, fy - 50); X.lineTo(W, fy - 70); X.lineTo(W, fy); X.lineTo(0, fy); X.fill();
+  for (const tx of [W * .08, W * .3]) { X.fillStyle = '#5a3a24'; X.fillRect(tx - 3, fy - 70, 6, 22); circ(night ? '#1e3a2e' : '#4a8a3a', tx, fy - 78, 14); circ(night ? '#24442e' : '#5aa04a', tx - 6, fy - 72, 10) }
+  X.fillStyle = night ? '#2e5a3a' : '#6aa84a'; X.fillRect(0, fy, W, H - fy); X.fillStyle = night ? '#244a2e' : '#5a9a3e'; X.fillRect(0, fy, W, 4);
+  X.strokeStyle = night ? '#4a3a2a' : '#a87a4a'; X.lineWidth = 2.5; X.beginPath(); for (let x = 4; x < barnX() - 10; x += 22) { X.moveTo(x, fy); X.lineTo(x, fy - 18) } X.moveTo(0, fy - 13); X.lineTo(barnX() - 10, fy - 13); X.moveTo(0, fy - 6); X.lineTo(barnX() - 10, fy - 6); X.stroke();
   X.save(); X.globalCompositeOperation = 'soft-light'; X.globalAlpha = .4; X.fillStyle = `rgb(${AMB.spot})`; X.fillRect(0, 0, W, H); X.restore();
   X.restore();
 }
 function drawCrowd() {}
 function drawValance() {}
 function drawBatten() {}
-function drawBaleAt(x, y, r, rot) {
+function drawBaleAt(x, y, r, rot, gold) {
   X.save(); X.translate(x, y); X.rotate(rot);
-  X.fillStyle = '#e8c860'; X.beginPath(); X.roundRect(-r, -r * .8, r * 2, r * 1.6, 3); X.fill();
+  if (gold) { X.save(); X.globalAlpha = .4 + .2 * M.sin(t * .3); circ('#ffe680', 0, 0, r * 1.8); X.restore() }
+  const bg = X.createLinearGradient(0, -r, 0, r); bg.addColorStop(0, gold ? '#fff0a0' : '#f4d878'); bg.addColorStop(1, gold ? '#e6b830' : '#c8a040'); X.fillStyle = bg; X.beginPath(); X.roundRect(-r, -r * .8, r * 2, r * 1.6, 3); X.fill();
   X.strokeStyle = '#c8a040'; X.lineWidth = 1; for (let i = -2; i <= 2; i++) { X.beginPath(); X.moveTo(-r + 2, i * r * .3); X.lineTo(r - 2, i * r * .3 + 1); X.stroke() }
   X.strokeStyle = '#8a5a2a'; X.lineWidth = 1.6; X.beginPath(); X.moveTo(-r * .45, -r * .8); X.lineTo(-r * .45, r * .8); X.moveTo(r * .45, -r * .8); X.lineTo(r * .45, r * .8); X.stroke();
   X.restore();
@@ -2659,17 +2687,23 @@ function drawBaleAt(x, y, r, rot) {
 function drawBarn() {
   const bx = barnX(), ry = roofY(), fy = floorY(), wy = winY(), half = WIN.h / 2, mid = bx + (W - bx) / 2;
   // walls and roof
-  X.fillStyle = '#b8322a'; X.fillRect(bx, ry, W - bx + 2, fy - ry);
-  X.fillStyle = 'rgba(0,0,0,.12)'; for (let x = bx + 12; x < W; x += 14) X.fillRect(x, ry, 2, fy - ry);
+  const night = skyK() === 3, wg = X.createLinearGradient(bx, 0, W, 0); wg.addColorStop(0, night ? '#7a2420' : '#c83a2e'); wg.addColorStop(1, night ? '#4a1614' : '#8a2420'); X.fillStyle = wg; X.fillRect(bx, ry, W - bx + 2, fy - ry);
+  X.fillStyle = 'rgba(0,0,0,.14)'; for (let x = bx + 12; x < W; x += 14) X.fillRect(x, ry, 2, fy - ry);
+  X.fillStyle = 'rgba(0,0,0,.25)'; X.fillRect(bx, ry + 4, W - bx, 8);
   X.fillStyle = '#6a2a24'; X.beginPath(); X.moveTo(bx - 14, ry + 4); X.lineTo(mid, ry - 56); X.lineTo(W + 20, ry + 4); X.closePath(); X.fill();
+  X.save(); X.beginPath(); X.moveTo(bx - 14, ry + 4); X.lineTo(mid, ry - 56); X.lineTo(W + 20, ry + 4); X.closePath(); X.clip(); X.strokeStyle = 'rgba(0,0,0,.25)'; X.lineWidth = 1; for (let y = ry - 56; y < ry + 6; y += 7) { X.beginPath(); X.moveTo(bx - 20, y); X.lineTo(W + 20, y); X.stroke(); for (let x = bx - 20 + ((y / 7) % 2) * 6; x < W + 20; x += 12) { X.beginPath(); X.moveTo(x, y); X.lineTo(x, y + 7); X.stroke() } } X.restore();
   X.strokeStyle = '#f4f0e8'; X.lineWidth = 3; X.beginPath(); X.moveTo(bx - 14, ry + 4); X.lineTo(mid, ry - 56); X.lineTo(W + 20, ry + 4); X.stroke();
   // big door
   const dw = M.min(70, (W - bx) * .55); X.fillStyle = '#8a2420'; X.fillRect(mid - dw / 2, fy - 80, dw, 80); X.strokeStyle = '#f4f0e8'; X.lineWidth = 3; X.strokeRect(mid - dw / 2, fy - 80, dw, 80); X.beginPath(); X.moveTo(mid - dw / 2, fy - 80); X.lineTo(mid + dw / 2, fy); X.moveTo(mid + dw / 2, fy - 80); X.lineTo(mid - dw / 2, fy); X.stroke();
   // the loft window (the target) on the left wall
-  X.fillStyle = '#2a1a14'; X.fillRect(bx - 2, wy - half, 30, WIN.h);
+  X.fillStyle = night ? '#6a4a1a' : '#2a1a14'; X.fillRect(bx - 2, wy - half, 30, WIN.h);
+  if (night) { X.save(); X.globalAlpha = .3; circ('#ffd88a', bx + 10, wy, WIN.h * .9); X.restore() }
+  if (xxl > 0) { X.save(); X.globalAlpha = .4 + .3 * M.sin(t * .3); X.strokeStyle = '#7dff8a'; X.lineWidth = 3; X.strokeRect(bx - 8, wy - half - 8, 38, WIN.h + 16); X.restore() }
+  if (WIN2) { const w2 = WIN2, h2 = w2.h / 2; X.fillStyle = '#2a1a14'; X.fillRect(bx - 2, w2.y - h2, 22, w2.h); X.fillStyle = '#f4f0e8'; X.fillRect(bx - 5, w2.y - h2 - 4, 26, 4); X.fillRect(bx - 5, w2.y + h2, 26, 4); X.fillRect(bx - 5, w2.y - h2 - 4, 4, w2.h + 8); txt('×2', bx + 9, w2.y, 11, '#ffe066', 'center', false) }
   X.fillStyle = '#e8c860'; for (let k = 0; k < M.min(heapN, 8); k++) X.fillRect(bx + 2 + (k % 3) * 8, wy + half - 7 - M.floor(k / 3) * 6, 9, 6);
   X.save(); X.globalAlpha = .5 + .3 * M.sin(t * .15); X.fillStyle = '#ffe066'; X.fillRect(bx - 4, wy - half * .32, 3, half * .64); X.restore();
   X.fillStyle = '#f4f0e8'; X.fillRect(bx - 5, wy - half - 5, 34, 5); X.fillRect(bx - 5, wy + half, 34, 5); X.fillRect(bx - 5, wy - half - 5, 5, WIN.h + 10);
+  if (hook) { const hp = hookPos(); line('#6a5a4a', 1.5, [hp.ax, hp.ay, hp.x, hp.y]); X.strokeStyle = '#9aa4b4'; X.lineWidth = 3; X.beginPath(); X.arc(hp.x, hp.y + 4, 6, -.3, M.PI); X.stroke(); circ('#3a3a44', hp.ax, hp.ay, 3) }
   // hay hook and pulley
   line('#4a3a2a', 2, [bx - 6, wy - half - 5, bx - 18, wy - half - 14]); line('#6a5a4a', 1.2, [bx - 18, wy - half - 14, bx - 18, wy - half + 6]);
   // weathervane: shows the wind
@@ -2689,12 +2723,14 @@ function drawGame() {
   // heap of hay next to the polichinelle
   for (let k = 0; k < 3; k++) drawBaleAt(L.x - 46 + k * 4, fy - 10 - k * 16, 11, 0);
   // the polichinelle with his pitchfork
-  const lean = aim ? -.15 : cheerT ? M.sin(t * .4) * .1 : 0, px = L.x - 20;
-  X.save(); X.translate(px, fy); X.rotate(lean); X.scale(.62, .62); drawPoli({ run: cheerT ? t * .2 : 0, idle: !cheerT }); X.restore();
-  line('#8a5a2a', 3, [px + 6, fy - 30, L.x + 4, L.y + 4]); line('#9aa4b4', 2, [L.x + 4, L.y + 4, L.x + 12, L.y - 4, L.x + 4, L.y + 4, L.x + 14, L.y + 2]);
+  const lean = aim ? -.18 : throwT ? .12 : cheerT ? M.sin(t * .4) * .1 : 0, px = L.x - 22;
+  X.save(); X.translate(px, fy); X.rotate(lean); X.scale(.78, .78); drawPoli({ run: cheerT ? t * .2 : 0, idle: !cheerT }); X.restore();
+  // the pitchfork: pulled back while aiming, swung forward after a throw
+  const fa = aim ? -.9 : throwT ? -.9 + (16 - throwT) / 16 * 1.6 : -.35, hx = px + 8, hy = fy - 40;
+  X.save(); X.translate(hx, hy); X.rotate(fa); line('#8a5a2a', 3.5, [-14, 0, 34, 0]); X.strokeStyle = '#b8c0cc'; X.lineWidth = 2.2; X.beginPath(); X.moveTo(34, -6); X.lineTo(34, 6); for (const yy of [-6, 0, 6]) { X.moveTo(34, yy); X.lineTo(46, yy) } X.stroke(); X.restore();
   // the bale ready on the fork, with the aiming guide
   if (!bale && readyT <= 0 && hearts > 0) {
-    drawBaleAt(L.x, L.y, 11, 0);
+    drawBaleAt(L.x, L.y, 11, 0, (throws + 1) % 7 === 0 && lvl >= 2);
     const v = aimVel();
     if (v) {
       let x = L.x, y = L.y, vx = v.vx, vy = v.vy;
@@ -2703,9 +2739,10 @@ function drawGame() {
       const pw = v.p; X.fillStyle = 'rgba(20,16,40,.55)'; X.fillRect(L.x - 20, L.y + 22, 40, 6); X.fillStyle = pw > .85 ? '#ff6a4a' : pw > .55 ? '#ffc040' : '#7dff8a'; X.fillRect(L.x - 20, L.y + 22, 40 * pw, 6);
     } else if (made === 0 && hearts === 3) { X.save(); X.globalAlpha = .7 + .3 * M.sin(t * .1); txt('Tire vers l’arrière et lâche ↙', W / 2, fy - 150, 13, '#fff'); X.restore() }
   }
-  for (const p of trail) { X.save(); X.globalAlpha = p.l / 16 * .5; circ('#f4e0a0', p.x, p.y, 2); X.restore() }
-  if (bale && bale.st !== 'in') drawBaleAt(bale.x, bale.y, bale.r, bale.rot);
-  if (bale && bale.st === 'in') { X.save(); X.globalAlpha = M.max(0, 1 - bale.inT / 20); drawBaleAt(bale.x + bale.inT * 1.2, bale.y, bale.r * (1 - bale.inT / 40), bale.rot); X.restore() }
+  if (bale && bale.st !== 'in') drawBaleAt(bale.x, bale.y, bale.r, bale.rot, bale.gold);
+  if (bale && bale.st === 'in') { X.save(); X.globalAlpha = M.max(0, 1 - bale.inT / 20); drawBaleAt(bale.x + bale.inT * 1.2, bale.y, bale.r * (1 - bale.inT / 40), bale.rot, bale.gold); X.restore() }
+  for (const p of puffs) { X.save(); X.globalAlpha = p.l / 34; line(p.k, 1.6, [p.x, p.y, p.x + p.vx * 2 + 2, p.y + p.vy * 2]); X.restore() }
+  for (const p of straws) { X.save(); X.globalAlpha = .7; X.translate(p.x, p.y); X.rotate(p.r); line('#e8c860', 1.4, [-4, 0, 4, 0]); X.restore() }
   for (const p of bits) { X.save(); X.globalAlpha = p.l / 40; line('#e8c860', 1.5, [p.x, p.y, p.x + p.vx * 2, p.y + p.vy * 2]); X.restore() }
   if (crow) { X.save(); X.translate(crow.x, crow.y); X.scale(crow.dir, 1); const fl = M.sin(crow.f * .4) * 6; X.fillStyle = '#1d1d24'; X.beginPath(); X.ellipse(0, 0, 9, 5, 0, 0, 6.29); X.fill(); poly('#1d1d24', [-2, 0, -10, -fl - 4, 4, -2]); circ('#1d1d24', 9, -2, 4); poly('#e8a020', [12, -3, 17, -2, 12, -1]); X.restore() }
   X.restore();
