@@ -11,7 +11,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Polichinelles">
-<title>Le Grenier à foin - Les Polichinelles</title>
+<title>Le Marché - Les Polichinelles</title>
 <style>
 html,body{margin:0;height:100%;width:100%;background:#1c1838;overflow:hidden;overscroll-behavior:none;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 canvas{display:block;width:100vw;height:100vh;height:100dvh}
@@ -345,13 +345,13 @@ const sfx = {
 
 // ---------- storage ----------
 let best = 0;
-try { best = +localStorage.getItem('polichinelles_best_foin') || 0 } catch (e) {}
-function saveBest() { try { localStorage.setItem('polichinelles_best_foin', best) } catch (e) {} }
+try { best = +localStorage.getItem('polichinelles_best_marche') || 0 } catch (e) {}
+function saveBest() { try { localStorage.setItem('polichinelles_best_marche', best) } catch (e) {} }
 
 // ---------- shared leaderboard (Firebase Firestore, REST, no SDK) ----------
 const FIREBASE = { apiKey: 'AIzaSyDgY5fK99pmytouCmoJ1_BdCZpAnzogYHM', projectId: 'polichinelles' };
 const LB_SIZE = 10;
-const GAME = 'foin', LB_COLL = 'scores_foin';
+const GAME = 'marche', LB_COLL = 'scores_marche';
 let board = [], boardStatus = 'loading', entryOpen = false, lastRank = -1;
 const fsBase = () => `https://firestore.googleapis.com/v1/projects/${FIREBASE.projectId}/databases/(default)/documents`;
 const RTDB = 'https://polichinelles-default-rtdb.europe-west1.firebasedatabase.app';
@@ -705,7 +705,7 @@ const PX = 70;                       // player x
 const BATTEN = 44;                   // lighting bar the spotlights hang from
 const HANG_GAP = 62;                 // free space under a hanging spotlight
 const P = { y: 0, vy: 0, jumps: 0, hold: false, duck: false, duckK: 0, squash: 0, run: 0, lastStep: 0 };
-// ---- Le Grenier à foin : a block puzzle, pack the bales in the loft ----
+// ---- Le Marché : a block puzzle, stack the vegetable crates ----
 const GN = 8;
 // pieces: cells [x, y]; each kind is a different load (bales, crates, sacks, pumpkins)
 const SHAPES = [
@@ -2594,9 +2594,9 @@ function render() {
       const mx = W * .47;
       X.save(); X.translate(W * .16, G + 8); X.scale(1.25, 1.25); drawDancer({ run: P.run, idle: true }); X.restore();
       txt('LES POLICHINELLES', W / 2, 44, 32, COL.yellow);
-      txt('Le Grenier à foin', W / 2, 76, 17, '#fff');
+      txt('Le Marché', W / 2, 76, 17, '#fff');
       if (M.floor(t / 30) % 2 === 0) txt('Touche l’écran pour jouer', mx, 136, 17, '#fff');
-      txt('Fais glisser les pièces dans le grenier', mx, 166, 13, '#ddd', 'center', false);
+      txt('Fais glisser les caisses sur la palette', mx, 166, 13, '#ddd', 'center', false);
       txt('Une ligne ou une colonne pleine part sur la charrette !', mx, 184, 13, '#ddd', 'center', false);
       txt('Plus de place pour aucune pièce = partie finie', mx, 214, 13, '#ffe9a0', 'center', false);
       if (best) txt('Ton record : ' + best, mx, 252, 14, COL.yellow);
@@ -2605,9 +2605,9 @@ function render() {
     const ty = M.max(-T + 70, 46 - T * .6);
     X.save(); X.translate(W / 2, G - 14); X.scale(1.3, 1.3); drawDancer({ run: P.run, idle: true }); X.restore();
     txt('LES POLICHINELLES', W / 2, ty, W < 330 ? 22 : W < 400 ? 26 : 34, COL.yellow);
-    txt('Le Grenier à foin', W / 2, ty + 32, 18, '#fff');
+    txt('Le Marché', W / 2, ty + 32, 18, '#fff');
     if (M.floor(t / 30) % 2 === 0) txt('Touche l’écran pour jouer', W / 2, G + 34, 17, '#fff');
-    txt('Fais glisser les pièces dans le grenier', W / 2, G + 62, W < 320 ? 11.5 : 13, '#ddd', 'center', false);
+    txt('Fais glisser les caisses sur la palette', W / 2, G + 62, W < 320 ? 11.5 : 13, '#ddd', 'center', false);
     txt('Une ligne ou une colonne pleine part sur la charrette !', W / 2, G + 80, W < 320 ? 11.5 : 13, '#ddd', 'center', false);
     if (T > 80) txt('Plus de place pour aucune pièce = partie finie', W / 2, G + 106, W < 320 ? 11.5 : 13, '#ffe9a0', 'center', false);
     if (T > 80) { if (best) txt('Ton record : ' + best, W / 2, G + 134, 14, COL.yellow); (boardStatus === 'ok' && board.length ? txt(`🥇 Meilleur joueur : ${board[0].name} (${board[0].score})`, W / 2, G + 160, 14, '#ffe9a0', 'center', false) : 0) }
@@ -2621,7 +2621,7 @@ function render() {
     X.beginPath(); X.roundRect(ox - 130, oy - 34, 260, 214, 12); X.fill(); X.stroke();
     drawXpLine(ox, oy + 138);
     txt(`+${earned} ⭐ pour la Loge` + (tip ? `  (dont ${tip} de pourboire)` : ''), ox, oy + 96, 12, '#ffe9a0', 'center', false);
-    txt('Le grenier est plein !', ox, oy - 4, 24, COL.red);
+    txt('L’étal est plein !', ox, oy - 4, 26, COL.red);
     txt(`${lines} ligne${lines > 1 ? 's' : ''} chargée${lines > 1 ? 's' : ''} sur la charrette`, ox, oy + 20, 13, '#ddd', 'center', false);
     txt('Score : ' + score, ox, oy + 42, 22, '#fff');
     if (score >= best && score > 0) txt('Nouveau record perso !', ox, oy + 70, 16, COL.yellow);
