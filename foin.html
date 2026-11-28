@@ -329,13 +329,11 @@ const sfx = {
   creak: () => beep(900, 500, .25, 'sawtooth', .025),
   crash: () => { beep(200, 40, .35, 'sawtooth', .12); beep(1800, 600, .2, 'square', .03) },
   twang: () => beep(140, 220, .3, 'triangle', .08),
-  whoosh: () => { beep(300, 700, .18, 'sine', .05) },
-  thud: () => { beep(120, 60, .2, 'square', .07) },
-  inloft: () => { beep(523, 523, .07, 'triangle', .07); setTimeout(() => beep(784, 784, .1, 'triangle', .07), 70) },
-  swish: () => [659, 784, 988, 1318].forEach((f, i) => setTimeout(() => beep(f, f, .08, 'triangle', .07), i * 55)),
-  bell: () => { beep(1318, 1318, .6, 'sine', .08); beep(1976, 1976, .5, 'sine', .04) },
-  cluck: () => { beep(700, 500, .06, 'square', .04); setTimeout(() => beep(760, 520, .07, 'square', .04), 80) },
-  caw: () => { beep(420, 300, .14, 'sawtooth', .05) },
+  place: () => { beep(260, 200, .08, 'triangle', .07) },
+  nope: () => { beep(180, 140, .1, 'square', .04) },
+  clear: (n) => [523, 659, 784, 1046, 1318].slice(0, 2 + n).forEach((f, i) => setTimeout(() => beep(f, f, .09, 'triangle', .07), i * 55)),
+  fork: () => { beep(700, 300, .15, 'sawtooth', .05) },
+  squeak: () => { beep(1500, 1800, .05, 'square', .03); setTimeout(() => beep(1600, 1900, .05, 'square', .03), 80) },
 
   power: () => [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => beep(f, f * 1.01, .12, 'triangle', .1), i * 70)),
   smash: () => { beep(500, 120, .18, 'square', .08); beep(1500, 900, .1, 'triangle', .05) },
@@ -707,49 +705,57 @@ const PX = 70;                       // player x
 const BATTEN = 44;                   // lighting bar the spotlights hang from
 const HANG_GAP = 62;                 // free space under a hanging spotlight
 const P = { y: 0, vy: 0, jumps: 0, hold: false, duck: false, duckK: 0, squash: 0, run: 0, lastStep: 0 };
-// ---- Le Grenier à foin : throw hay bales into the barn loft ----
-let WIN2 = null, hook = null, xxl = 0, throwT = 0, straws = [], puffs = [], throws = 0, bale = null, aim = null, readyT = 0, hearts = 3, made = 0, lvl = 1, streak = 0, wind = 0, WIN = null, hen = null, crow = null, bellT = 0, bits = [], trail = [], heapN = 0, cheerT = 0;
-function floorY() { return H - (LAND ? 34 : 64) }
-let launchX = 0;
-function launchP() { return { x: launchX || W * (LAND ? .12 : .14) + 20, y: floorY() - 46 } }
-function barnX() { return W - (LAND ? 170 : 104) }
-function roofY() { return LAND ? M.max(90, H * .34) : H * .44 }
-function maxPull() { return LAND ? 110 : 120 }
-function vMax() { return LAND ? 13.5 : 12.5 }
-const GRAV = .24;
-// a new target for each bale: higher or lower, moving from level 3, smaller and smaller
-function newWindow() {
-  const top = roofY() + 46, bot = floorY() - 90, wh = M.max(28, 66 - lvl * 5) * (xxl > 0 ? 1.6 : 1);
-  launchX = lvl >= 2 ? rnd(W * (LAND ? .06 : .1), W * (LAND ? .38 : .34)) + 20 : W * (LAND ? .12 : .14) + 20;
-  WIN = { y: rnd(top + wh / 2, bot - wh / 2), h: wh, base: 0, amp: lvl >= 2 && !xxl ? M.min(56, 10 + lvl * 5) : 0, sp: .012 + lvl * .002, ph: rnd(0, 6) };
-  WIN.base = WIN.y;
-  // from level 5: a little window right under the roof, worth double
-  WIN2 = lvl >= 5 ? { y: roofY() + 22, h: M.max(26, 40 - (lvl - 5) * 2), base: roofY() + 22, amp: 0, sp: 0, ph: 0, top: true } : null;
-  if (WIN2 && WIN.y - WIN.h / 2 < WIN2.y + WIN2.h / 2 + 14) { WIN.base = WIN.y = M.min(bot - wh / 2, WIN2.y + WIN2.h / 2 + 16 + wh / 2) }
-  // from level 4: the hay hook swings in front of the window
-  hook = lvl >= 3 ? { len: 40 + rnd(0, 30), ph: rnd(0, 6), sp: .03 + lvl * .003 } : null;
-  wind = rnd(-1, 1) * M.min(.06, .01 + lvl * .006);
+// ---- Le Grenier à foin : a block puzzle, pack the bales in the loft ----
+const GN = 8;
+// pieces: cells [x, y]; each kind is a different load (bales, crates, sacks, pumpkins)
+const SHAPES = [
+  [[0, 0]], [[0, 0], [1, 0]], [[0, 0], [0, 1]], [[0, 0], [1, 0], [2, 0]], [[0, 0], [0, 1], [0, 2]], [[0, 0], [1, 0], [2, 0], [3, 0]], [[0, 0], [0, 1], [0, 2], [0, 3]],
+  [[0, 0], [1, 0], [2, 0], [3, 0], [4, 0]], [[0, 0], [0, 1], [0, 2], [0, 3], [0, 4]], [[0, 0], [1, 0], [0, 1], [1, 1]], [[0, 0], [1, 0], [2, 0], [0, 1], [1, 1], [2, 1], [0, 2], [1, 2], [2, 2]],
+  [[0, 0], [0, 1], [1, 1]], [[1, 0], [0, 1], [1, 1]], [[0, 0], [1, 0], [0, 1]], [[0, 0], [1, 0], [1, 1]],
+  [[0, 0], [0, 1], [0, 2], [1, 2]], [[1, 0], [1, 1], [1, 2], [0, 2]], [[0, 0], [1, 0], [2, 0], [0, 1]], [[0, 0], [1, 0], [2, 0], [2, 1]],
+  [[0, 0], [1, 0], [2, 0], [1, 1]], [[1, 0], [0, 1], [1, 1], [2, 1]], [[0, 0], [1, 0], [1, 1], [2, 1]], [[1, 0], [2, 0], [0, 1], [1, 1]],
+  [[0, 0], [0, 1], [0, 2], [1, 2], [2, 2]], [[0, 0], [1, 0], [2, 0], [0, 1], [0, 2]]];
+const KINDS = ['bale', 'crate', 'sack', 'pumpkin'];
+let loft = [], tray = [], dragP = null, ghost = null, lines = 0, streak = 0, clearFx = [], straw = [], forks = 0, forkMode = false, mouse = null, mouseT = 0, cheerT = 0, placedN = 0, overT = 0;
+function cs() { return LAND ? M.min((H - 70) / GN, 34) : M.min((W - 16) / GN, 38) }
+function bx0() { return LAND ? W / 2 - GN * cs() / 2 - 70 : W / 2 - GN * cs() / 2 }
+function by0() { return LAND ? 46 : 120 }
+function trayY() { return LAND ? 0 : by0() + GN * cs() + 26 }
+function slotXY(i) { if (LAND) { const x = bx0() + GN * cs() + 40 + 60, y = 70 + i * ((H - 90) / 3); return { x, y } } return { x: W * (i + .5) / 3, y: trayY() + 46 } }
+function newPiece() {
+  // early on: smaller, friendlier pieces
+  const big = placedN > 12 ? 1 : .55;
+  let sh; do sh = SHAPES[M.floor(M.random() * SHAPES.length)]; while (sh.length >= 5 && M.random() > big);
+  return { sh, kind: KINDS[M.floor(M.random() * KINDS.length)], gold: M.random() < .06 ? M.floor(M.random() * sh.length) : -1 };
 }
-function winY(w = WIN) { return w.base + M.sin(t * w.sp + w.ph) * w.amp }
-function hookPos() { const ax = barnX() - 30, ay = roofY() + 6, a = M.sin(t * hook.sp + hook.ph) * .7; return { ax, ay, x: ax + M.sin(a) * hook.len * 1.6, y: ay + M.cos(a) * hook.len * 2.4 } }
-function skyK() { return M.min(3, M.floor((lvl - 1) / 2)) } // day, golden hour, sunset, night
-function previewN() { return lvl <= 1 ? 6 : lvl === 2 ? 3 : 0 }
-function throwBale(vx, vy) { const L = launchP(); throws++; throwT = 16; bale = { x: L.x, y: L.y, vx, vy, rot: 0, vr: rnd(.08, .16), r: 11, st: 'fly', hitFrame: false, gold: lvl >= 2 && (throws % 7 === 0 || M.random() < .08) }; trail = []; sfx.whoosh(); buzz(10) }
-function miss(why) {
-  hearts--; streak = 0; combo = 0; sfx.thud(); buzz([40, 30, 60]); shake = 5;
-  popup(bale.x, bale.y - 30 - T, why, '#ff8a8a');
-  for (let i = 0; i < 12; i++) bits.push({ x: bale.x, y: bale.y, vx: rnd(-2.5, 2.5), vy: rnd(-3, 0), l: 40 });
-}
-function scored(perfect, top) {
-  made++; streak++; combo = streak; const mult = M.min(5, 1 + M.floor(streak / 3)), pts = (perfect ? 200 : 100) * mult * (top ? 2 : 1) * (bale.gold ? 3 : 1);
-  if (bale.gold) { stars++; sfx.star() }
-  for (let i = 0; i < 16; i++) puffs.push({ x: barnX() + 8, y: bale.y, vx: rnd(-3, .5), vy: rnd(-2.5, 1), l: 34, k: bale.gold ? '#ffe066' : '#f0d070' });
-  if (xxl > 0) xxl--; if (streak > 0 && streak % 5 === 0) { xxl = 1; popup(W / 2, H * .36 - T, 'Lucarne XXL pour la prochaine !', '#7dff8a') }
-  starPts += pts; heapN = M.min(12, heapN + 1); cheerT = 40;
-  if (perfect) { sfx.swish(); flash = 3; buzz([20, 20, 40]) } else { sfx.inloft(); buzz(15) }
-  popup(barnX() - 30, bale.y - 30 - T, (bale.gold ? 'Botte d’or ! ' : top ? 'Tout en haut ! ' : perfect ? 'Panier ! ' : 'Dans le grenier ! ') + '+' + pts + (mult > 1 ? ' ×' + mult : ''), perfect || bale.gold ? '#ffe066' : '#fff');
-  if (streak > PROF.stats.maxCombo) { PROF.stats.maxCombo = streak; checkUnlocks() }
-  if (made % 4 === 0) { lvl++; setAct(lvl - 1, false); actBanner = 0; popup(W / 2, H * .3 - T, `Niveau ${lvl} !`, '#ffe066') }
+function refill() { tray = [newPiece(), newPiece(), newPiece()] }
+function fits(p, gx, gy) { for (const [x, y] of p.sh) { const cx = gx + x, cy = gy + y; if (cx < 0 || cy < 0 || cx >= GN || cy >= GN || loft[cy][cx] || (mouse && mouse.x === cx && mouse.y === cy)) return false } return true }
+function canPlaceAny() { for (const p of tray) if (p) for (let y = 0; y < GN; y++) for (let x = 0; x < GN; x++) if (fits(p, x, y)) return true; return false }
+function place(i, gx, gy) {
+  const p = tray[i];
+  p.sh.forEach(([x, y], k) => { loft[gy + y][gx + x] = { kind: p.kind, gold: k === p.gold, pop: 8 } });
+  tray[i] = null; placedN++; starPts += p.sh.length; sfx.place(); buzz(8);
+  // full rows and columns are carted away
+  const rows = [], cols = [];
+  for (let y = 0; y < GN; y++) if (loft[y].every(c => c)) rows.push(y);
+  for (let x = 0; x < GN; x++) if (loft.every(r => r[x])) cols.push(x);
+  const n = rows.length + cols.length;
+  if (n) {
+    streak++; combo = streak; lines += n;
+    const pts = [0, 80, 200, 400, 700, 1000, 1400][M.min(6, n)] * M.min(5, streak);
+    starPts += pts; sfx.clear(n); cheerT = 50; if (n >= 2) shake = 4 + n;
+    const kill = new Set(); for (const y of rows) for (let x = 0; x < GN; x++) kill.add(x + ',' + y); for (const x of cols) for (let y = 0; y < GN; y++) kill.add(x + ',' + y);
+    for (const k of kill) { const [x, y] = k.split(',').map(Number), c = loft[y][x]; if (c.gold) { stars++; sfx.star(); popup(bx0() + (x + .5) * cs(), by0() + y * cs() - T, '★', '#ffe066') } clearFx.push({ x, y, kind: c.kind, l: 22, d: (x + y) % 4 }); for (let j = 0; j < 3; j++) straw.push({ x: bx0() + (x + .5) * cs(), y: by0() + (y + .5) * cs(), vx: rnd(-2.5, 2.5), vy: rnd(-3.5, -.5), l: 34, r: rnd(0, 6) }); loft[y][x] = null }
+    if (mouse && kill.has(mouse.x + ',' + mouse.y)) { mouse = null; starPts += 60; sfx.squeak(); popup(W / 2, by0() + GN * cs() / 2 + 30 - T, 'La souris file ! +60', '#7dff8a') }
+    popup(W / 2, by0() + GN * cs() / 2 - T, (n >= 3 ? 'Charrette pleine ! ' : n === 2 ? 'Double ! ' : '') + '+' + pts + (streak > 1 ? ` · série ×${M.min(5, streak)}` : ''), n >= 2 ? '#ffe066' : '#fff');
+    if (n >= 3) { forks++; popup(W / 2, by0() + GN * cs() / 2 + 24 - T, '🔱 Fourche gagnée !', '#7dff8a') }
+    if (streak > PROF.stats.maxCombo) { PROF.stats.maxCombo = streak; checkUnlocks() }
+  } else streak = 0;
+  // a mouse sneaks in from time to time and takes a free spot
+  if (!mouse && placedN > 10 && --mouseT <= 0) { const free = []; for (let y = 0; y < GN; y++) for (let x = 0; x < GN; x++) if (!loft[y][x]) free.push([x, y]); if (free.length > 6) { const [x, y] = free[M.floor(M.random() * free.length)]; mouse = { x, y, left: 5, hop: 16 }; sfx.squeak() } mouseT = M.floor(rnd(6, 10)) }
+  else if (mouse && --mouse.left <= 0) { mouse = null; mouseT = M.floor(rnd(6, 10)) }
+  if (tray.every(t => !t)) refill();
+  if (!canPlaceAny() && !forks) overT = 1;
 }
 
 let obs = [], items = [], parts = [];
@@ -761,8 +767,7 @@ function reset() {
   score = 0; stars = 0; dist = 0; speed = 5; nextObs = 260; nextStar = 400; paused = false; resumeT = 0;
   fellIn = null; fallY = 0; playT = 0; power = null; slowK = 1; combo = 0; starPts = 0; bonusPts = 0; nextPow = rnd(1500, 2400); popups = []; setAct(0, true); actBanner = 0;
   obs = []; items = []; parts = []; shake = 0; flash = 0;
-  WIN2 = null; hook = null; xxl = 0; throwT = 0; straws = []; puffs = []; throws = 0; bale = null; aim = null; readyT = 20; hearts = 3; made = 0; lvl = 1; streak = 0; bits = []; trail = []; heapN = 0; cheerT = 0; hen = null; crow = null; bellT = 0;
-  newWindow();
+  loft = Array.from({ length: GN }, () => Array(GN).fill(null)); refill(); dragP = null; ghost = null; lines = 0; streak = 0; clearFx = []; straw = []; forks = 0; forkMode = false; mouse = null; mouseT = 8; cheerT = 0; placedN = 0; overT = 0;
 
   Object.assign(P, { y: 0, vy: 0, jumps: 0, hold: false, duck: false, duckK: 0, squash: 0, run: 0, lastStep: 0 });
   duckPointers.clear(); jumpPointers.clear();
@@ -2448,47 +2453,15 @@ function update() {
     playT++;
     if (ambK < 1) { ambK = M.min(1, ambK + 1 / 120); mixAmb() }
     if (actBanner > 0) actBanner--;
-    if (readyT > 0) readyT--;
     if (cheerT > 0) cheerT--;
-    if (bellT > 0) bellT--;
-    const bx = barnX(), ry = roofY();
-    // a hen strolls on the roof ridge, a crow flies by
-    if (!hen && lvl >= 2 && M.random() < .004) hen = { x: bx + 20, dir: 1, l: 600 };
-    if (hen) { hen.x += hen.dir * .5; if (hen.x > W - 20 || hen.x < bx + 14) hen.dir *= -1; if (--hen.l <= 0) hen = null }
-    if (!crow && lvl >= 3 && M.random() < .003) { const d = M.random() < .5 ? 1 : -1; crow = { x: d > 0 ? -20 : W + 20, y: rnd(60, ry + 40), dir: d, f: 0 }; sfx.caw() }
-    if (crow) { crow.x += crow.dir * 1.6; crow.f++; if (crow.x < -30 || crow.x > W + 30) crow = null }
-    if (bale && bale.st === 'fly') {
-      const b = bale, px = b.x; b.vy += GRAV; b.vx += wind; b.x += b.vx; b.y += b.vy; b.rot += b.vr;
-      if (playT % 2 === 0) trail.push({ x: b.x, y: b.y, l: 16 });
-      const wy = winY(), half = WIN.h / 2;
-      // bonus targets
-      if (hen && M.hypot(b.x - hen.x, b.y - (ry - 12)) < 16) { starPts += 50; stars++; sfx.cluck(); sfx.star(); popup(hen.x, ry - 30 - T, 'Cot cot ! +50 ★', '#ffe066'); hen = null }
-      if (crow && M.hypot(b.x - crow.x, b.y - crow.y) < 16) { starPts += 80; sfx.caw(); popup(crow.x, crow.y - 20 - T, 'Croâ ! +80', '#ffe066'); crow = null }
-      const bellX = bx + (W - bx) / 2, bellY = ry - 52; if (!bellT && M.hypot(b.x - bellX, b.y - bellY) < 15) { bellT = 60; starPts += 100; sfx.bell(); popup(bellX, bellY - 20 - T, 'Ding ! +100', '#ffe066') }
-      // the barn wall with its loft window
-      if (hook) { const hp = hookPos(); if (M.hypot(b.x - hp.x, b.y - hp.y) < b.r + 7) { b.vx = -M.abs(b.vx) * .5 - 1; b.vy = -1.5; sfx.thud(); popup(hp.x, hp.y - 18 - T, 'Le crochet !', '#ffb060'); buzz(20) } }
-      if (px + b.r < bx && b.x + b.r >= bx && WIN2 && M.abs(b.y - WIN2.y) < WIN2.h / 2 - b.r * .4) { b.st = 'in'; b.inT = 0; scored(M.abs(b.y - WIN2.y) < WIN2.h * .16, true) }
-      else if (px + b.r < bx && b.x + b.r >= bx) {
-        if (b.y > wy - half && b.y < wy + half) {
-          const edge = M.min(b.y - (wy - half), (wy + half) - b.y);
-          if (edge < b.r * .7) { b.vx = -M.abs(b.vx) * .45; b.x = bx - b.r; popup(bx, b.y - 18 - T, 'Rebond !', '#ffb060'); sfx.thud() }
-          else { b.st = 'in'; b.inT = 0; scored(M.abs(b.y - wy) < half * .32) }
-        } else if (b.y > ry) { b.st = 'fall'; b.vx = -M.abs(b.vx) * .3; b.x = bx - b.r; sfx.thud() }
-      }
-      if (b.y > floorY() - b.r) { b.y = floorY() - b.r; b.st = 'ground'; miss('Raté !') }
-      if (b.x < -40 || b.x > W + 60 || b.y < -400) { b.st = 'ground'; miss('Perdue !') }
-    } else if (bale && bale.st === 'fall') { const b = bale; b.vy += GRAV; b.x += b.vx; b.y += b.vy; b.rot += .05; if (b.y > floorY() - b.r) { b.y = floorY() - b.r; b.st = 'ground'; miss('Contre le mur !') } }
-    else if (bale && bale.st === 'in') { if (++bale.inT > 20) { bale = null; readyT = 26; newWindow() } }
-    else if (bale && bale.st === 'ground') { bale.gT = (bale.gT || 0) + 1; if (bale.gT > 40) { bale = null; readyT = 20; if (hearts > 0) newWindow() } }
-    if (throwT > 0) throwT--;
-    if (M.random() < .06 + M.abs(wind) * 4) straws.push({ x: wind < 0 ? W + 10 : wind > 0 ? -10 : rnd(0, W), y: rnd(40, floorY() - 20), vx: wind * 90 + rnd(-.3, .3) + (wind === 0 ? 0 : M.sign(wind) * .6), vy: rnd(-.2, .3), r: rnd(0, 6), l: 400 });
-    for (const p of straws) { p.x += p.vx; p.y += p.vy + M.sin((t + p.r * 40) * .05) * .3; p.r += .05; p.l-- } straws = straws.filter(p => p.l > 0 && p.x > -20 && p.x < W + 20).slice(-28);
-    for (const p of puffs) { p.x += p.vx; p.y += p.vy; p.vy += .08; p.l-- } puffs = puffs.filter(p => p.l > 0);
-    if (bale && bale.st === 'fly' && playT % 2 === 0) puffs.push({ x: bale.x, y: bale.y, vx: rnd(-.6, .6), vy: rnd(-.2, .6), l: 18, k: bale.gold ? '#ffe066' : '#e8c860' });
-    for (const p of bits) { p.x += p.vx; p.y += p.vy; p.vy += .15; p.l-- } bits = bits.filter(p => p.l > 0);
-    for (const p of trail) p.l--; trail = trail.filter(p => p.l > 0);
+    for (const row of loft) for (const c of row) if (c && c.pop > 0) c.pop--;
+    for (const f of clearFx) f.l--; clearFx = clearFx.filter(f => f.l > 0);
+    for (const p of straw) { p.x += p.vx; p.y += p.vy; p.vy += .15; p.r += .1; p.l-- } straw = straw.filter(p => p.l > 0);
+    if (mouse && mouse.hop > 0) mouse.hop--;
+    // a new act every 10 lines
+    const a = M.floor(lines / 10); if (a !== act) setAct(a, false);
     score = starPts;
-    if (hearts <= 0 && !bale) gameOver();
+    if (overT && ++overT > 50) gameOver();
   }
   for (const p of parts) { p.x += p.vx; p.y += p.vy; p.vy += p.g || .05; p.l-- }
   for (const q of popups) { q.y -= .7; q.l-- } popups = popups.filter(q => q.l > 0);
@@ -2504,7 +2477,7 @@ function gameOver() {
 
   if (score > best) { best = score; saveBest() }
   // La Loge: stars collected + a tip from the audience go to the wallet
-  tip = M.floor(made / 4); earned = stars + tip;
+  tip = M.floor(lines / 4); earned = stars + tip;
   PROF.wallet += earned; PROF.stats.games++; PROF.stats.totalStars += stars; uploadLook(); try { passResult = passAward(GAME, earned, score); PROF.wallet += (passResult.streakStars || 0) + (passResult.weekStars || 0); if (passResult.weekItem && !PROF.owned.includes(passResult.weekItem)) PROF.owned.push(passResult.weekItem); if (passResult.after.level > passResult.before) setTimeout(() => sfx.star(), 700) } catch (e) { passResult = null }
   saveProf(); checkUnlocks(); updateWdBtn();
   lastRank = -1;
@@ -2610,9 +2583,9 @@ function render() {
       txt('LES POLICHINELLES', W / 2, 44, 32, COL.yellow);
       txt('Le Grenier à foin', W / 2, 76, 17, '#fff');
       if (M.floor(t / 30) % 2 === 0) txt('Touche l’écran pour jouer', mx, 136, 17, '#fff');
-      txt('Tire ton doigt vers l’arrière puis lâche pour lancer la botte', mx, 166, 13, '#ddd', 'center', false);
-      txt('Le guide disparaît vite : à toi de viser · gare au vent !', mx, 184, 13, '#ddd', 'center', false);
-      txt('Au centre = « Panier ! » · 3 bottes ratées et c’est fini', mx, 214, 13, '#ffe9a0', 'center', false);
+      txt('Fais glisser les pièces dans le grenier', mx, 166, 13, '#ddd', 'center', false);
+      txt('Une ligne ou une colonne pleine part sur la charrette !', mx, 184, 13, '#ddd', 'center', false);
+      txt('Plus de place pour aucune pièce = partie finie', mx, 214, 13, '#ffe9a0', 'center', false);
       if (best) txt('Ton record : ' + best, mx, 252, 14, COL.yellow);
       drawBoard(W - 95, 110, 5, true);
     } else {
@@ -2621,9 +2594,9 @@ function render() {
     txt('LES POLICHINELLES', W / 2, ty, W < 330 ? 22 : W < 400 ? 26 : 34, COL.yellow);
     txt('Le Grenier à foin', W / 2, ty + 32, 18, '#fff');
     if (M.floor(t / 30) % 2 === 0) txt('Touche l’écran pour jouer', W / 2, G + 34, 17, '#fff');
-    txt('Tire ton doigt vers l’arrière puis lâche pour lancer la botte', W / 2, G + 62, W < 320 ? 11.5 : 13, '#ddd', 'center', false);
-    txt('Le guide disparaît vite : à toi de viser · gare au vent !', W / 2, G + 80, W < 320 ? 11.5 : 13, '#ddd', 'center', false);
-    if (T > 80) txt('Au centre = « Panier ! » · 3 bottes ratées et c’est fini', W / 2, G + 106, W < 320 ? 11.5 : 13, '#ffe9a0', 'center', false);
+    txt('Fais glisser les pièces dans le grenier', W / 2, G + 62, W < 320 ? 11.5 : 13, '#ddd', 'center', false);
+    txt('Une ligne ou une colonne pleine part sur la charrette !', W / 2, G + 80, W < 320 ? 11.5 : 13, '#ddd', 'center', false);
+    if (T > 80) txt('Plus de place pour aucune pièce = partie finie', W / 2, G + 106, W < 320 ? 11.5 : 13, '#ffe9a0', 'center', false);
     if (T > 80) { if (best) txt('Ton record : ' + best, W / 2, G + 134, 14, COL.yellow); (boardStatus === 'ok' && board.length ? txt(`🥇 Meilleur joueur : ${board[0].name} (${board[0].score})`, W / 2, G + 160, 14, '#ffe9a0', 'center', false) : 0) }
     }
   }
@@ -2635,8 +2608,8 @@ function render() {
     X.beginPath(); X.roundRect(ox - 130, oy - 34, 260, 214, 12); X.fill(); X.stroke();
     drawXpLine(ox, oy + 138);
     txt(`+${earned} ⭐ pour la Loge` + (tip ? `  (dont ${tip} de pourboire)` : ''), ox, oy + 96, 12, '#ffe9a0', 'center', false);
-    txt('Le grenier est fermé !', ox, oy - 4, 22, COL.red);
-    txt(`${made} botte${made > 1 ? 's' : ''} rentrée${made > 1 ? 's' : ''} · niveau ${lvl}`, ox, oy + 20, 13, '#ddd', 'center', false);
+    txt('Le grenier est plein !', ox, oy - 4, 24, COL.red);
+    txt(`${lines} ligne${lines > 1 ? 's' : ''} chargée${lines > 1 ? 's' : ''} sur la charrette`, ox, oy + 20, 13, '#ddd', 'center', false);
     txt('Score : ' + score, ox, oy + 42, 22, '#fff');
     if (score >= best && score > 0) txt('Nouveau record perso !', ox, oy + 70, 16, COL.yellow);
     else txt('Ton record : ' + best, ox, oy + 70, 16, '#ddd');
@@ -2647,113 +2620,80 @@ function render() {
 
 
 function onKey() {}
-let aimId = null;
-function onPointerDown(e) { if (state !== 'play' || bale || readyT > 0 || hearts <= 0) return; aimId = e.pointerId; aim = { x0: e.clientX / S, y0: e.clientY / S, x: e.clientX / S, y: e.clientY / S } }
-addEventListener('pointermove', e => { if (e.pointerId === aimId && aim) { aim.x = e.clientX / S; aim.y = e.clientY / S } });
-function aimVel() { if (!aim) return null; const dx = aim.x0 - aim.x, dy = aim.y0 - aim.y, d = M.hypot(dx, dy); if (d < 12) return null; const k = M.min(1, d / maxPull()) * vMax() / d; return { vx: dx * k, vy: dy * k, p: M.min(1, d / maxPull()) } }
-function aimUp(e) { if (e.pointerId !== aimId) return; aimId = null; const v = aimVel(); aim = null; if (v && state === 'play' && !bale) throwBale(v.vx, v.vy) }
-addEventListener('pointerup', aimUp); addEventListener('pointercancel', e => { if (e.pointerId === aimId) { aimId = null; aim = null } });
-// ---------- the farmyard ----------
+let dId = null;
+const LIFT = 70;
+function pieceScale() { return LAND ? .72 : .55 }
+function onPointerDown(e) {
+  if (state !== 'play' || overT) return; const x = e.clientX / S, y = e.clientY / S, s = cs();
+  // the fork removes one bale
+  if (forkMode) { const gx = M.floor((x - bx0()) / s), gy = M.floor((y - by0()) / s); if (gx >= 0 && gy >= 0 && gx < GN && gy < GN && loft[gy][gx]) { loft[gy][gx] = null; forks--; forkMode = false; sfx.fork(); for (let j = 0; j < 5; j++) straw.push({ x: bx0() + (gx + .5) * s, y: by0() + (gy + .5) * s, vx: rnd(-2, 2), vy: rnd(-3, -1), l: 30, r: 0 }); if (overT && canPlaceAny()) overT = 0; if (!canPlaceAny() && !forks) overT = 1 } else forkMode = false; return }
+  const fb = forkBtn(); if (forks && M.hypot(x - fb.x, y - fb.y) < 24) { forkMode = true; return }
+  for (let i = 0; i < 3; i++) { if (!tray[i]) continue; const p = slotXY(i); if (M.abs(x - p.x) < (LAND ? 60 : W / 6) && M.abs(y - p.y) < 50) { dragP = { i, x, y }; dId = e.pointerId; sfx.place(); return } }
+}
+function dragGrid() { if (!dragP) return null; const p = tray[dragP.i], s = cs(), w = M.max(...p.sh.map(c => c[0])) + 1, h = M.max(...p.sh.map(c => c[1])) + 1; const px = dragP.x - w * s / 2, py = dragP.y - LIFT - h * s / 2; return { gx: M.round((px - bx0()) / s), gy: M.round((py - by0()) / s), px, py } }
+addEventListener('pointermove', e => { if (e.pointerId === dId && dragP) { dragP.x = e.clientX / S; dragP.y = e.clientY / S } });
+function dropUp(e) { if (e.pointerId !== dId || !dragP) return; dId = null; const g = dragGrid(), i = dragP.i; dragP = null; if (g && fits(tray[i], g.gx, g.gy)) place(i, g.gx, g.gy); else sfx.nope() }
+addEventListener('pointerup', dropUp); addEventListener('pointercancel', e => { if (e.pointerId === dId) { dId = null; dragP = null } });
+function forkBtn() { return LAND ? { x: bx0() - 40, y: H - 60 } : { x: 34, y: trayY() + 110 } }
+// ---------- the loft ----------
 function drawStage() {
   X.save(); X.translate(0, -T);
-  // the sky changes with the levels: day, golden hour, sunset, night
-  const SK = [['#6ab0e8', '#c8e4f4', '#f4e8c8'], ['#7aa8d8', '#f4d8a0', '#f8c880'], ['#4a5aa0', '#e8806a', '#f8b060'], ['#141838', '#2a2a5a', '#4a3a6a']][skyK()];
-  const g = X.createLinearGradient(0, 0, 0, H); g.addColorStop(0, SK[0]); g.addColorStop(.7, SK[1]); g.addColorStop(1, SK[2]); X.fillStyle = g; X.fillRect(0, 0, W, H);
-  if (skyK() === 3) { for (let i = 0; i < 40; i++) { X.globalAlpha = .4 + .4 * M.sin(t * .05 + i); circ('#fff', (i * 97.3) % W, (i * 53.7) % (H * .5), i % 5 ? .9 : 1.5) } X.globalAlpha = 1; circ('#fff6d0', W * .2, LAND ? 50 : 120, 16); circ(SK[0], W * .2 + 6, (LAND ? 50 : 120) - 4, 13) }
-  else { const sy = (LAND ? 50 : 120) + skyK() * 40; X.save(); X.globalAlpha = .35; circ(skyK() ? '#ffb060' : '#fff3a0', W * .18, sy, 34); X.restore(); circ(skyK() === 2 ? '#ff8a4a' : '#fff3a0', W * .18, sy, 20) }
-  for (let i = 0; i < 4; i++) { const cx = ((i * 140 + t * .15 * (1 + i * .3)) % (W + 120)) - 60, cy = 40 + i * 30 + (LAND ? 0 : 60); X.fillStyle = 'rgba(255,255,255,.85)'; X.beginPath(); X.arc(cx, cy, 14, 0, 6.29); X.arc(cx + 14, cy - 6, 16, 0, 6.29); X.arc(cx + 30, cy, 12, 0, 6.29); X.fill() }
-  const fy = floorY();
-  const night = skyK() === 3, hill = night ? '#2a4a3a' : skyK() === 2 ? '#7a9a5a' : '#8ac06a';
-  X.fillStyle = night ? '#1e3a2e' : '#a8cc84'; X.beginPath(); X.moveTo(0, fy - 90); X.quadraticCurveTo(W * .2, fy - 140, W * .45, fy - 96); X.quadraticCurveTo(W * .7, fy - 70, W, fy - 110); X.lineTo(W, fy); X.lineTo(0, fy); X.fill();
-  // a windmill on the hill, turning with the wind
-  const mx = W * .42, my = fy - 118; X.fillStyle = night ? '#3a3a4a' : '#e8dcc8'; X.beginPath(); X.moveTo(mx - 9, my + 40); X.lineTo(mx - 6, my); X.lineTo(mx + 6, my); X.lineTo(mx + 9, my + 40); X.fill(); poly(night ? '#4a2a2a' : '#a83a2a', [mx - 9, my + 2, mx, my - 9, mx + 9, my + 2]);
-  X.save(); X.translate(mx, my); X.rotate(t * (.01 + M.abs(wind) * 1.2) * (wind < 0 ? -1 : 1)); for (let k = 0; k < 4; k++) { X.rotate(1.57); X.fillStyle = night ? '#6a6a7a' : '#fff'; X.fillRect(-2, 2, 4, 24); X.strokeStyle = 'rgba(0,0,0,.25)'; X.strokeRect(-2, 2, 4, 24) } circ('#5a3a24', 0, 0, 2.5); X.restore();
-  X.fillStyle = hill; X.beginPath(); X.moveTo(0, fy - 60); X.quadraticCurveTo(W * .3, fy - 110, W * .6, fy - 50); X.lineTo(W, fy - 70); X.lineTo(W, fy); X.lineTo(0, fy); X.fill();
-  for (const tx of [W * .08, W * .3]) { X.fillStyle = '#5a3a24'; X.fillRect(tx - 3, fy - 70, 6, 22); circ(night ? '#1e3a2e' : '#4a8a3a', tx, fy - 78, 14); circ(night ? '#24442e' : '#5aa04a', tx - 6, fy - 72, 10) }
-  X.fillStyle = night ? '#2e5a3a' : '#6aa84a'; X.fillRect(0, fy, W, H - fy); X.fillStyle = night ? '#244a2e' : '#5a9a3e'; X.fillRect(0, fy, W, 4);
-  X.strokeStyle = night ? '#4a3a2a' : '#a87a4a'; X.lineWidth = 2.5; X.beginPath(); for (let x = 4; x < barnX() - 10; x += 22) { X.moveTo(x, fy); X.lineTo(x, fy - 18) } X.moveTo(0, fy - 13); X.lineTo(barnX() - 10, fy - 13); X.moveTo(0, fy - 6); X.lineTo(barnX() - 10, fy - 6); X.stroke();
-  X.save(); X.globalCompositeOperation = 'soft-light'; X.globalAlpha = .4; X.fillStyle = `rgb(${AMB.spot})`; X.fillRect(0, 0, W, H); X.restore();
+  const g = X.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#3a2418'); g.addColorStop(1, '#6a4428'); X.fillStyle = g; X.fillRect(0, 0, W, H);
+  for (let x = 0, i = 0; x < W; x += 30, i++) { X.fillStyle = ['rgba(150,96,56,.35)', 'rgba(130,80,46,.35)', 'rgba(170,110,64,.35)'][i % 3]; X.fillRect(x, 0, 29, H); X.fillStyle = 'rgba(0,0,0,.3)'; X.fillRect(x + 29, 0, 1, H) }
+  // the beams of the roof and light through the loft door
+  X.fillStyle = '#2a1810'; X.beginPath(); X.moveTo(0, 60); X.lineTo(W / 2, 0); X.lineTo(W, 60); X.lineTo(W, 72); X.lineTo(W / 2, 12); X.lineTo(0, 72); X.fill();
+  X.save(); X.globalAlpha = .12; X.fillStyle = '#ffe6a0'; X.beginPath(); X.moveTo(W * .7, 0); X.lineTo(W * .9, 0); X.lineTo(W * .5, H); X.lineTo(W * .1, H); X.fill(); X.restore();
+  for (let i = 0; i < 18; i++) { X.save(); X.globalAlpha = .35 + .3 * M.sin(t * .03 + i); circ('#ffe6a0', (i * 67 + t * .1 * (i % 3 + 1)) % W, (i * 113 + M.sin(t * .01 + i) * 20) % H, 1.2); X.restore() }
   X.restore();
 }
 function drawCrowd() {}
 function drawValance() {}
 function drawBatten() {}
-function drawBaleAt(x, y, r, rot, gold) {
-  X.save(); X.translate(x, y); X.rotate(rot);
-  if (gold) { X.save(); X.globalAlpha = .4 + .2 * M.sin(t * .3); circ('#ffe680', 0, 0, r * 1.8); X.restore() }
-  const bg = X.createLinearGradient(0, -r, 0, r); bg.addColorStop(0, gold ? '#fff0a0' : '#f4d878'); bg.addColorStop(1, gold ? '#e6b830' : '#c8a040'); X.fillStyle = bg; X.beginPath(); X.roundRect(-r, -r * .8, r * 2, r * 1.6, 3); X.fill();
-  X.strokeStyle = '#c8a040'; X.lineWidth = 1; for (let i = -2; i <= 2; i++) { X.beginPath(); X.moveTo(-r + 2, i * r * .3); X.lineTo(r - 2, i * r * .3 + 1); X.stroke() }
-  X.strokeStyle = '#8a5a2a'; X.lineWidth = 1.6; X.beginPath(); X.moveTo(-r * .45, -r * .8); X.lineTo(-r * .45, r * .8); X.moveTo(r * .45, -r * .8); X.lineTo(r * .45, r * .8); X.stroke();
+// one cell of load: a hay bale, a crate, a sack or a box of pumpkins
+function drawLoad(kind, x, y, s, gold, alpha) {
+  X.save(); X.translate(x, y); if (alpha !== undefined) X.globalAlpha = alpha; const r = s / 2 - 1.5;
+  if (kind === 'bale') { const g = X.createLinearGradient(0, -r, 0, r); g.addColorStop(0, gold ? '#fff0a0' : '#f4d878'); g.addColorStop(1, gold ? '#e6b830' : '#c8a040'); X.fillStyle = g; X.beginPath(); X.roundRect(-r, -r, r * 2, r * 2, 4); X.fill(); X.strokeStyle = 'rgba(160,120,40,.55)'; X.lineWidth = 1; for (let i = -2; i <= 2; i++) { X.beginPath(); X.moveTo(-r + 3, i * r * .35); X.lineTo(r - 3, i * r * .35 + 1); X.stroke() } line('#8a5a2a', 1.8, [-r * .4, -r, -r * .4, r]); line('#8a5a2a', 1.8, [r * .4, -r, r * .4, r]) }
+  else if (kind === 'crate') { X.fillStyle = gold ? '#e6b830' : '#a8753a'; X.beginPath(); X.roundRect(-r, -r, r * 2, r * 2, 3); X.fill(); X.strokeStyle = gold ? '#a8761a' : '#6a4220'; X.lineWidth = 2; X.strokeRect(-r + 2, -r + 2, r * 2 - 4, r * 2 - 4); X.beginPath(); X.moveTo(-r + 2, -r + 2); X.lineTo(r - 2, r - 2); X.stroke(); X.fillStyle = 'rgba(255,255,255,.12)'; X.fillRect(-r + 3, -r + 3, r * 2 - 6, 3) }
+  else if (kind === 'sack') { X.fillStyle = gold ? '#ffe680' : '#e8d8b0'; X.beginPath(); X.moveTo(-r * .7, -r); X.quadraticCurveTo(0, -r * .7, r * .7, -r); X.quadraticCurveTo(r * 1.1, 0, r * .9, r); X.lineTo(-r * .9, r); X.quadraticCurveTo(-r * 1.1, 0, -r * .7, -r); X.fill(); line('#8a6a3a', 2, [-r * .5, -r * .55, r * .5, -r * .55]); txt('🌾', 0, r * .2, s * .32, '#fff', 'center', false) }
+  else { X.fillStyle = gold ? '#e6b830' : '#8a5a2a'; X.beginPath(); X.roundRect(-r, -r * .1, r * 2, r * 1.1, 3); X.fill(); for (const [px, py] of [[-r * .45, -r * .25], [r * .45, -r * .25], [0, -r * .55]]) { X.fillStyle = '#e86a1a'; X.beginPath(); X.ellipse(px, py, r * .42, r * .36, 0, 0, 6.29); X.fill(); X.fillStyle = '#5a7a2a'; X.fillRect(px - 1, py - r * .45, 2, 4) } }
+  if (gold) star(r * .5, -r * .5, 3.5, t * .05, '#fff');
   X.restore();
 }
-function drawBarn() {
-  const bx = barnX(), ry = roofY(), fy = floorY(), wy = winY(), half = WIN.h / 2, mid = bx + (W - bx) / 2;
-  // walls and roof
-  const night = skyK() === 3, wg = X.createLinearGradient(bx, 0, W, 0); wg.addColorStop(0, night ? '#7a2420' : '#c83a2e'); wg.addColorStop(1, night ? '#4a1614' : '#8a2420'); X.fillStyle = wg; X.fillRect(bx, ry, W - bx + 2, fy - ry);
-  X.fillStyle = 'rgba(0,0,0,.14)'; for (let x = bx + 12; x < W; x += 14) X.fillRect(x, ry, 2, fy - ry);
-  X.fillStyle = 'rgba(0,0,0,.25)'; X.fillRect(bx, ry + 4, W - bx, 8);
-  X.fillStyle = '#6a2a24'; X.beginPath(); X.moveTo(bx - 14, ry + 4); X.lineTo(mid, ry - 56); X.lineTo(W + 20, ry + 4); X.closePath(); X.fill();
-  X.save(); X.beginPath(); X.moveTo(bx - 14, ry + 4); X.lineTo(mid, ry - 56); X.lineTo(W + 20, ry + 4); X.closePath(); X.clip(); X.strokeStyle = 'rgba(0,0,0,.25)'; X.lineWidth = 1; for (let y = ry - 56; y < ry + 6; y += 7) { X.beginPath(); X.moveTo(bx - 20, y); X.lineTo(W + 20, y); X.stroke(); for (let x = bx - 20 + ((y / 7) % 2) * 6; x < W + 20; x += 12) { X.beginPath(); X.moveTo(x, y); X.lineTo(x, y + 7); X.stroke() } } X.restore();
-  X.strokeStyle = '#f4f0e8'; X.lineWidth = 3; X.beginPath(); X.moveTo(bx - 14, ry + 4); X.lineTo(mid, ry - 56); X.lineTo(W + 20, ry + 4); X.stroke();
-  // big door
-  const dw = M.min(70, (W - bx) * .55); X.fillStyle = '#8a2420'; X.fillRect(mid - dw / 2, fy - 80, dw, 80); X.strokeStyle = '#f4f0e8'; X.lineWidth = 3; X.strokeRect(mid - dw / 2, fy - 80, dw, 80); X.beginPath(); X.moveTo(mid - dw / 2, fy - 80); X.lineTo(mid + dw / 2, fy); X.moveTo(mid + dw / 2, fy - 80); X.lineTo(mid - dw / 2, fy); X.stroke();
-  // the loft window (the target) on the left wall
-  X.fillStyle = night ? '#6a4a1a' : '#2a1a14'; X.fillRect(bx - 2, wy - half, 30, WIN.h);
-  if (night) { X.save(); X.globalAlpha = .3; circ('#ffd88a', bx + 10, wy, WIN.h * .9); X.restore() }
-  if (xxl > 0) { X.save(); X.globalAlpha = .4 + .3 * M.sin(t * .3); X.strokeStyle = '#7dff8a'; X.lineWidth = 3; X.strokeRect(bx - 8, wy - half - 8, 38, WIN.h + 16); X.restore() }
-  if (WIN2) { const w2 = WIN2, h2 = w2.h / 2; X.fillStyle = '#2a1a14'; X.fillRect(bx - 2, w2.y - h2, 22, w2.h); X.fillStyle = '#f4f0e8'; X.fillRect(bx - 5, w2.y - h2 - 4, 26, 4); X.fillRect(bx - 5, w2.y + h2, 26, 4); X.fillRect(bx - 5, w2.y - h2 - 4, 4, w2.h + 8); txt('×2', bx + 9, w2.y, 11, '#ffe066', 'center', false) }
-  X.fillStyle = '#e8c860'; for (let k = 0; k < M.min(heapN, 8); k++) X.fillRect(bx + 2 + (k % 3) * 8, wy + half - 7 - M.floor(k / 3) * 6, 9, 6);
-  X.save(); X.globalAlpha = .5 + .3 * M.sin(t * .15); X.fillStyle = '#ffe066'; X.fillRect(bx - 4, wy - half * .32, 3, half * .64); X.restore();
-  X.fillStyle = '#f4f0e8'; X.fillRect(bx - 5, wy - half - 5, 34, 5); X.fillRect(bx - 5, wy + half, 34, 5); X.fillRect(bx - 5, wy - half - 5, 5, WIN.h + 10);
-  if (hook) { const hp = hookPos(); line('#6a5a4a', 1.5, [hp.ax, hp.ay, hp.x, hp.y]); X.strokeStyle = '#9aa4b4'; X.lineWidth = 3; X.beginPath(); X.arc(hp.x, hp.y + 4, 6, -.3, M.PI); X.stroke(); circ('#3a3a44', hp.ax, hp.ay, 3) }
-  // hay hook and pulley
-  line('#4a3a2a', 2, [bx - 6, wy - half - 5, bx - 18, wy - half - 14]); line('#6a5a4a', 1.2, [bx - 18, wy - half - 14, bx - 18, wy - half + 6]);
-  // weathervane: shows the wind
-  line('#3a3a44', 2, [mid, ry - 56, mid, ry - 80]);
-  X.save(); X.translate(mid, ry - 82); const wd = wind === 0 ? 0 : M.sign(wind); X.scale(wd || 1, 1); X.fillStyle = '#3a3a44'; poly('#3a3a44', [-14, 0, 10, -2, 10, 2]); poly('#3a3a44', [10, -6, 18, 0, 10, 6]); poly('#3a3a44', [-14, -6, -8, 0, -14, 6]); X.restore();
-  txt(wind === 0 ? 'Pas de vent' : `Vent ${wind < 0 ? '←' : '→'} ${M.ceil(M.abs(wind) * 100)}`, mid, ry - 100, 12, '#fff');
-  // the bell at the top
-  const sw = bellT ? M.sin(bellT * .5) * .5 : 0; X.save(); X.translate(mid, ry - 52); X.rotate(sw); X.fillStyle = '#f2c230'; X.beginPath(); X.moveTo(-7, 6); X.quadraticCurveTo(-7, -8, 0, -8); X.quadraticCurveTo(7, -8, 7, 6); X.closePath(); X.fill(); circ('#c99a2e', 0, 7, 2); X.restore();
-  // the hen on the roof
-  if (hen) { X.save(); X.translate(hen.x, ry - 10 - (hen.x - bx < (W - bx) / 2 ? (hen.x - bx) / ((W - bx) / 2) : (W - hen.x) / ((W - bx) / 2)) * 0); X.scale(hen.dir, 1); circ('#fff', 0, 0, 8); circ('#fff', 6, -6, 5); poly('#e8a020', [10, -6, 14, -5, 10, -4]); circ('#d8302a', 6, -11, 2.5); circ('#1d1d24', 7, -7, 1); X.restore() }
-}
+function drawPiece(p, cx, cy, s, alpha) { const w = M.max(...p.sh.map(c => c[0])) + 1, h = M.max(...p.sh.map(c => c[1])) + 1; p.sh.forEach(([x, y], k) => drawLoad(p.kind, cx + (x - w / 2 + .5) * s, cy + (y - h / 2 + .5) * s, s, k === p.gold, alpha)) }
 function drawGame() {
-  if (!WIN) newWindow();
+  if (!loft.length) return;
   X.save(); X.translate(0, -T);
-  drawBarn();
-  const L = launchP(), fy = floorY();
-  // heap of hay next to the polichinelle
-  for (let k = 0; k < 3; k++) drawBaleAt(L.x - 46 + k * 4, fy - 10 - k * 16, 11, 0);
-  // the polichinelle with his pitchfork
-  const lean = aim ? -.18 : throwT ? .12 : cheerT ? M.sin(t * .4) * .1 : 0, px = L.x - 22;
-  X.save(); X.translate(px, fy); X.rotate(lean); X.scale(.78, .78); drawPoli({ run: cheerT ? t * .2 : 0, idle: !cheerT }); X.restore();
-  // the pitchfork: pulled back while aiming, swung forward after a throw
-  const fa = aim ? -.9 : throwT ? -.9 + (16 - throwT) / 16 * 1.6 : -.35, hx = px + 8, hy = fy - 40;
-  X.save(); X.translate(hx, hy); X.rotate(fa); line('#8a5a2a', 3.5, [-14, 0, 34, 0]); X.strokeStyle = '#b8c0cc'; X.lineWidth = 2.2; X.beginPath(); X.moveTo(34, -6); X.lineTo(34, 6); for (const yy of [-6, 0, 6]) { X.moveTo(34, yy); X.lineTo(46, yy) } X.stroke(); X.restore();
-  // the bale ready on the fork, with the aiming guide
-  if (!bale && readyT <= 0 && hearts > 0) {
-    drawBaleAt(L.x, L.y, 11, 0, (throws + 1) % 7 === 0 && lvl >= 2);
-    const v = aimVel();
-    if (v) {
-      let x = L.x, y = L.y, vx = v.vx, vy = v.vy;
-      for (let i = 0; i < previewN() * 3; i++) { vy += GRAV; vx += wind; x += vx; y += vy; if (i % 3 === 0) { X.save(); X.globalAlpha = 1 - i / (previewN() * 3); circ('#fff', x, y, 2.6); X.restore() } if (y > fy) break }
-      X.strokeStyle = 'rgba(255,255,255,.6)'; X.lineWidth = 2; X.setLineDash([4, 4]); X.beginPath(); X.moveTo(aim.x0, aim.y0); X.lineTo(aim.x, aim.y); X.stroke(); X.setLineDash([]);
-      const pw = v.p; X.fillStyle = 'rgba(20,16,40,.55)'; X.fillRect(L.x - 20, L.y + 22, 40, 6); X.fillStyle = pw > .85 ? '#ff6a4a' : pw > .55 ? '#ffc040' : '#7dff8a'; X.fillRect(L.x - 20, L.y + 22, 40 * pw, 6);
-    } else if (made === 0 && hearts === 3) { X.save(); X.globalAlpha = .7 + .3 * M.sin(t * .1); txt('Tire vers l’arrière et lâche ↙', W / 2, fy - 150, 13, '#fff'); X.restore() }
-  }
-  if (bale && bale.st !== 'in') drawBaleAt(bale.x, bale.y, bale.r, bale.rot, bale.gold);
-  if (bale && bale.st === 'in') { X.save(); X.globalAlpha = M.max(0, 1 - bale.inT / 20); drawBaleAt(bale.x + bale.inT * 1.2, bale.y, bale.r * (1 - bale.inT / 40), bale.rot, bale.gold); X.restore() }
-  for (const p of puffs) { X.save(); X.globalAlpha = p.l / 34; line(p.k, 1.6, [p.x, p.y, p.x + p.vx * 2 + 2, p.y + p.vy * 2]); X.restore() }
-  for (const p of straws) { X.save(); X.globalAlpha = .7; X.translate(p.x, p.y); X.rotate(p.r); line('#e8c860', 1.4, [-4, 0, 4, 0]); X.restore() }
-  for (const p of bits) { X.save(); X.globalAlpha = p.l / 40; line('#e8c860', 1.5, [p.x, p.y, p.x + p.vx * 2, p.y + p.vy * 2]); X.restore() }
-  if (crow) { X.save(); X.translate(crow.x, crow.y); X.scale(crow.dir, 1); const fl = M.sin(crow.f * .4) * 6; X.fillStyle = '#1d1d24'; X.beginPath(); X.ellipse(0, 0, 9, 5, 0, 0, 6.29); X.fill(); poly('#1d1d24', [-2, 0, -10, -fl - 4, 4, -2]); circ('#1d1d24', 9, -2, 4); poly('#e8a020', [12, -3, 17, -2, 12, -1]); X.restore() }
+  const s = cs(), x0 = bx0(), y0 = by0(), bw = GN * s;
+  // the loft floor
+  X.fillStyle = 'rgba(0,0,0,.4)'; X.beginPath(); X.roundRect(x0 - 4, y0 + 2, bw + 12, bw + 10, 10); X.fill();
+  X.fillStyle = '#5a3218'; X.beginPath(); X.roundRect(x0 - 8, y0 - 8, bw + 16, bw + 16, 10); X.fill();
+  for (let y = 0; y < GN; y++) for (let x = 0; x < GN; x++) { X.fillStyle = (x + y) % 2 ? '#8a6038' : '#7e5632'; X.fillRect(x0 + x * s, y0 + y * s, s, s); X.fillStyle = 'rgba(0,0,0,.12)'; X.fillRect(x0 + x * s, y0 + y * s + s - 1, s, 1); X.fillRect(x0 + x * s + s - 1, y0 + y * s, 1, s) }
+  // where the dragged piece would land
+  const g = dragGrid();
+  if (g && dragP) { const p = tray[dragP.i], ok = fits(p, g.gx, g.gy);
+    // rows and columns that this piece would complete glow
+    if (ok) { const tmp = loft.map(r => r.slice()); for (const [x, y] of p.sh) tmp[g.gy + y][g.gx + x] = 1; X.save(); X.globalAlpha = .25 + .15 * M.sin(t * .3); X.fillStyle = '#ffe066'; for (let y = 0; y < GN; y++) if (tmp[y].every(c => c)) X.fillRect(x0, y0 + y * s, bw, s); for (let x = 0; x < GN; x++) if (tmp.every(r => r[x])) X.fillRect(x0 + x * s, y0, s, bw); X.restore() }
+    for (const [x, y] of p.sh) { const cx = g.gx + x, cy = g.gy + y; if (cx >= 0 && cy >= 0 && cx < GN && cy < GN) { X.fillStyle = ok ? 'rgba(125,255,138,.35)' : 'rgba(255,80,80,.3)'; X.fillRect(x0 + cx * s + 1, y0 + cy * s + 1, s - 2, s - 2) } } }
+  for (let y = 0; y < GN; y++) for (let x = 0; x < GN; x++) { const c = loft[y][x]; if (!c) continue; const k = c.pop > 0 ? 1 + M.sin(c.pop / 8 * M.PI) * .12 : 1; drawLoad(c.kind, x0 + (x + .5) * s, y0 + (y + .5) * s, s * k, c.gold) }
+  // cleared loads fly off to the cart
+  for (const f of clearFx) { const k = f.l / 22; drawLoad(f.kind, x0 + (f.x + .5) * s, y0 + (f.y + .5) * s - (1 - k) * 30, s * (.6 + k * .4), false, k) }
+  // the mouse
+  if (mouse) { const mx = x0 + (mouse.x + .5) * s, my = y0 + (mouse.y + .5) * s - (mouse.hop > 0 ? M.sin(mouse.hop / 16 * M.PI) * 12 : 0); X.save(); X.translate(mx, my); X.fillStyle = '#9a9aa8'; X.beginPath(); X.ellipse(0, 3, s * .3, s * .22, 0, 0, 6.29); X.fill(); circ('#9a9aa8', s * .22, -1, s * .15); circ('#f4b0bc', s * .2, -s * .14, s * .07); circ('#f4b0bc', s * .32, -s * .12, s * .07); circ('#1d1d24', s * .3, -1, 1.3); line('#f4b0bc', 1.5, [-s * .3, 4, -s * .45, -2 + M.sin(t * .3) * 3]); X.restore(); txt(String(mouse.left), mx, my + s * .45, 10, '#fff') }
+  for (const p of straw) { X.save(); X.globalAlpha = p.l / 34; X.translate(p.x, p.y); X.rotate(p.r); line('#f0d070', 1.6, [-4, 0, 4, 0]); X.restore() }
+  // the tray of pieces
+  X.fillStyle = 'rgba(0,0,0,.25)'; X.beginPath(); if (LAND) X.roundRect(slotXY(0).x - 70, 30, 140, H - 44, 12); else X.roundRect(8, trayY(), W - 16, 92, 12); X.fill();
+  for (let i = 0; i < 3; i++) { const p = tray[i]; if (!p || (dragP && dragP.i === i)) continue; const sp = slotXY(i), can = (() => { for (let y = 0; y < GN; y++) for (let x = 0; x < GN; x++) if (fits(p, x, y)) return true; return false })(); drawPiece(p, sp.x, sp.y, s * pieceScale(), can ? 1 : .35) }
+  if (dragP) { const p = tray[dragP.i], g2 = dragGrid(), w = M.max(...p.sh.map(c => c[0])) + 1, h = M.max(...p.sh.map(c => c[1])) + 1; drawPiece(p, g2.px + w * s / 2, g2.py + h * s / 2, s, .9) }
+  // the fork power-up
+  if (forks) { const fb = forkBtn(); X.save(); X.fillStyle = forkMode ? '#7dff8a' : 'rgba(20,16,40,.7)'; circ(forkMode ? '#2e6a46' : '#1c1838', fb.x, fb.y, 22); X.strokeStyle = '#e6b830'; X.lineWidth = 2; X.beginPath(); X.arc(fb.x, fb.y, 22, 0, 6.29); X.stroke(); txt('🔱', fb.x, fb.y + 1, 20, '#fff'); txt('×' + forks, fb.x + 18, fb.y + 18, 11, '#ffe066'); X.restore(); if (forkMode) txt('Touche une botte à retirer', W / 2, y0 - 16, 13, '#7dff8a') }
+  // the polichinelle at the loft door
+  if (!LAND) { const px = W - 34, py = trayY() + 150, j = cheerT ? -M.abs(M.sin(t * .3)) * 10 : 0; X.save(); X.translate(px, py + j); X.scale(-.6, .6); drawPoli({ run: cheerT ? t * .25 : 0, idle: !cheerT }); X.restore() }
+  if (overT) { X.save(); X.globalAlpha = M.min(.6, overT / 30); X.fillStyle = '#1c1838'; X.fillRect(x0, y0, bw, bw); X.restore(); txt('Plus de place !', W / 2, y0 + bw / 2, 24, COL.red) }
   X.restore();
 }
 function drawHud() {
   X.save(); X.translate(0, -T);
-  const hy = LAND ? 40 : (T > 60 ? 74 : 64);
-  for (let i = 0; i < 3; i++) { const x = W / 2 + (i - 1) * 24, on = i < hearts; X.save(); X.globalAlpha = on ? 1 : .3; X.fillStyle = on ? '#ff4f6a' : '#888'; const r = 5; X.beginPath(); X.arc(x - r, hy - 3, r, M.PI, 0); X.arc(x + r, hy - 3, r, M.PI, 0); X.lineTo(x, hy + r * 1.9); X.closePath(); X.fill(); X.restore() }
-  txt(`Niveau ${lvl} · ${made} botte${made > 1 ? 's' : ''}`, W / 2, hy + 22, 12, '#fff');
+  if (!LAND) txt(`${lines} ligne${lines > 1 ? 's' : ''}` + (streak > 1 ? ` · série ×${M.min(5, streak)}` : ''), W / 2, by0() - 18, 13, '#ffe680');
   X.restore();
 }
 
