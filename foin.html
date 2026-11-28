@@ -710,7 +710,8 @@ const P = { y: 0, vy: 0, jumps: 0, hold: false, duck: false, duckK: 0, squash: 0
 // ---- Le Grenier à foin : throw hay bales into the barn loft ----
 let WIN2 = null, hook = null, xxl = 0, throwT = 0, straws = [], puffs = [], throws = 0, bale = null, aim = null, readyT = 0, hearts = 3, made = 0, lvl = 1, streak = 0, wind = 0, WIN = null, hen = null, crow = null, bellT = 0, bits = [], trail = [], heapN = 0, cheerT = 0;
 function floorY() { return H - (LAND ? 34 : 64) }
-function launchP() { return { x: W * (LAND ? .12 : .14) + 20, y: floorY() - 46 } }
+let launchX = 0;
+function launchP() { return { x: launchX || W * (LAND ? .12 : .14) + 20, y: floorY() - 46 } }
 function barnX() { return W - (LAND ? 170 : 104) }
 function roofY() { return LAND ? M.max(90, H * .34) : H * .44 }
 function maxPull() { return LAND ? 110 : 120 }
@@ -718,20 +719,21 @@ function vMax() { return LAND ? 13.5 : 12.5 }
 const GRAV = .24;
 // a new target for each bale: higher or lower, moving from level 3, smaller and smaller
 function newWindow() {
-  const top = roofY() + 46, bot = floorY() - 90, wh = M.max(34, 74 - lvl * 4) * (xxl > 0 ? 1.6 : 1);
-  WIN = { y: rnd(top + wh / 2, bot - wh / 2), h: wh, base: 0, amp: lvl >= 3 && !xxl ? M.min(50, 12 + lvl * 4) : 0, sp: .012 + lvl * .002, ph: rnd(0, 6) };
+  const top = roofY() + 46, bot = floorY() - 90, wh = M.max(28, 66 - lvl * 5) * (xxl > 0 ? 1.6 : 1);
+  launchX = lvl >= 2 ? rnd(W * (LAND ? .06 : .1), W * (LAND ? .38 : .34)) + 20 : W * (LAND ? .12 : .14) + 20;
+  WIN = { y: rnd(top + wh / 2, bot - wh / 2), h: wh, base: 0, amp: lvl >= 2 && !xxl ? M.min(56, 10 + lvl * 5) : 0, sp: .012 + lvl * .002, ph: rnd(0, 6) };
   WIN.base = WIN.y;
   // from level 5: a little window right under the roof, worth double
   WIN2 = lvl >= 5 ? { y: roofY() + 22, h: M.max(26, 40 - (lvl - 5) * 2), base: roofY() + 22, amp: 0, sp: 0, ph: 0, top: true } : null;
   if (WIN2 && WIN.y - WIN.h / 2 < WIN2.y + WIN2.h / 2 + 14) { WIN.base = WIN.y = M.min(bot - wh / 2, WIN2.y + WIN2.h / 2 + 16 + wh / 2) }
   // from level 4: the hay hook swings in front of the window
-  hook = lvl >= 4 ? { len: 40 + rnd(0, 30), ph: rnd(0, 6), sp: .03 + lvl * .003 } : null;
-  wind = lvl >= 2 ? rnd(-1, 1) * M.min(.05, .012 + lvl * .005) : 0;
+  hook = lvl >= 3 ? { len: 40 + rnd(0, 30), ph: rnd(0, 6), sp: .03 + lvl * .003 } : null;
+  wind = rnd(-1, 1) * M.min(.06, .01 + lvl * .006);
 }
 function winY(w = WIN) { return w.base + M.sin(t * w.sp + w.ph) * w.amp }
 function hookPos() { const ax = barnX() - 30, ay = roofY() + 6, a = M.sin(t * hook.sp + hook.ph) * .7; return { ax, ay, x: ax + M.sin(a) * hook.len * 1.6, y: ay + M.cos(a) * hook.len * 2.4 } }
 function skyK() { return M.min(3, M.floor((lvl - 1) / 2)) } // day, golden hour, sunset, night
-function previewN() { return M.max(6, 30 - lvl * 2) }
+function previewN() { return lvl <= 1 ? 6 : lvl === 2 ? 3 : 0 }
 function throwBale(vx, vy) { const L = launchP(); throws++; throwT = 16; bale = { x: L.x, y: L.y, vx, vy, rot: 0, vr: rnd(.08, .16), r: 11, st: 'fly', hitFrame: false, gold: lvl >= 2 && (throws % 7 === 0 || M.random() < .08) }; trail = []; sfx.whoosh(); buzz(10) }
 function miss(why) {
   hearts--; streak = 0; combo = 0; sfx.thud(); buzz([40, 30, 60]); shake = 5;
@@ -747,7 +749,7 @@ function scored(perfect, top) {
   if (perfect) { sfx.swish(); flash = 3; buzz([20, 20, 40]) } else { sfx.inloft(); buzz(15) }
   popup(barnX() - 30, bale.y - 30 - T, (bale.gold ? 'Botte d’or ! ' : top ? 'Tout en haut ! ' : perfect ? 'Panier ! ' : 'Dans le grenier ! ') + '+' + pts + (mult > 1 ? ' ×' + mult : ''), perfect || bale.gold ? '#ffe066' : '#fff');
   if (streak > PROF.stats.maxCombo) { PROF.stats.maxCombo = streak; checkUnlocks() }
-  if (made % 5 === 0) { lvl++; setAct(lvl - 1, false); actBanner = 0; popup(W / 2, H * .3 - T, `Niveau ${lvl} !`, '#ffe066') }
+  if (made % 4 === 0) { lvl++; setAct(lvl - 1, false); actBanner = 0; popup(W / 2, H * .3 - T, `Niveau ${lvl} !`, '#ffe066') }
 }
 
 let obs = [], items = [], parts = [];
@@ -2469,7 +2471,7 @@ function update() {
       else if (px + b.r < bx && b.x + b.r >= bx) {
         if (b.y > wy - half && b.y < wy + half) {
           const edge = M.min(b.y - (wy - half), (wy + half) - b.y);
-          if (edge < b.r * .55) { b.vx = -M.abs(b.vx) * .45; b.x = bx - b.r; popup(bx, b.y - 18 - T, 'Rebond !', '#ffb060'); sfx.thud() }
+          if (edge < b.r * .7) { b.vx = -M.abs(b.vx) * .45; b.x = bx - b.r; popup(bx, b.y - 18 - T, 'Rebond !', '#ffb060'); sfx.thud() }
           else { b.st = 'in'; b.inT = 0; scored(M.abs(b.y - wy) < half * .32) }
         } else if (b.y > ry) { b.st = 'fall'; b.vx = -M.abs(b.vx) * .3; b.x = bx - b.r; sfx.thud() }
       }
@@ -2609,7 +2611,7 @@ function render() {
       txt('Le Grenier à foin', W / 2, 76, 17, '#fff');
       if (M.floor(t / 30) % 2 === 0) txt('Touche l’écran pour jouer', mx, 136, 17, '#fff');
       txt('Tire ton doigt vers l’arrière puis lâche pour lancer la botte', mx, 166, 13, '#ddd', 'center', false);
-      txt('Vise la lucarne du grenier · attention au vent !', mx, 184, 13, '#ddd', 'center', false);
+      txt('Le guide disparaît vite : à toi de viser · gare au vent !', mx, 184, 13, '#ddd', 'center', false);
       txt('Au centre = « Panier ! » · 3 bottes ratées et c’est fini', mx, 214, 13, '#ffe9a0', 'center', false);
       if (best) txt('Ton record : ' + best, mx, 252, 14, COL.yellow);
       drawBoard(W - 95, 110, 5, true);
@@ -2620,7 +2622,7 @@ function render() {
     txt('Le Grenier à foin', W / 2, ty + 32, 18, '#fff');
     if (M.floor(t / 30) % 2 === 0) txt('Touche l’écran pour jouer', W / 2, G + 34, 17, '#fff');
     txt('Tire ton doigt vers l’arrière puis lâche pour lancer la botte', W / 2, G + 62, W < 320 ? 11.5 : 13, '#ddd', 'center', false);
-    txt('Vise la lucarne du grenier · attention au vent !', W / 2, G + 80, W < 320 ? 11.5 : 13, '#ddd', 'center', false);
+    txt('Le guide disparaît vite : à toi de viser · gare au vent !', W / 2, G + 80, W < 320 ? 11.5 : 13, '#ddd', 'center', false);
     if (T > 80) txt('Au centre = « Panier ! » · 3 bottes ratées et c’est fini', W / 2, G + 106, W < 320 ? 11.5 : 13, '#ffe9a0', 'center', false);
     if (T > 80) { if (best) txt('Ton record : ' + best, W / 2, G + 134, 14, COL.yellow); (boardStatus === 'ok' && board.length ? txt(`🥇 Meilleur joueur : ${board[0].name} (${board[0].score})`, W / 2, G + 160, 14, '#ffe9a0', 'center', false) : 0) }
     }
