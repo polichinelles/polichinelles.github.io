@@ -721,8 +721,13 @@ function layEgg() {
   const h = free[M.random() * free.length | 0]; h.lay = 34; sfx.cluck();
   const r = M.random(), l = lvl();
   const kind = r < .05 ? 'gold' : r < .05 + (caught > 5 ? .08 + l * .08 : 0) ? 'rotten' : r < .27 + l * .08 ? 'chick' : r < .3 + l * .08 && caught > 10 ? 'grain' : M.random() < .5 ? 'white' : 'brown';
-  const fall = (kind === 'chick' ? 1.7 : 1) * M.max(50, 122 - l * 66), dist = basketY() - shelfY() - 14;
-  eggs.push({ x: h.x, y: shelfY() + 14, vy: 0, g: 2 * dist / (fall * fall), kind, rot: 0, wob: rnd(0, 6), born: 30 });
+  const base = (kind === 'chick' ? 1.7 : 1) * M.max(50, 122 - l * 66), dist = basketY() - shelfY() - 14;
+  // never two eggs landing at once: each one leaves enough time to run from the previous catch
+  let land = playT + 30 + base;
+  const others = eggs.filter(e => !e.done && e.land).sort((a, b) => a.land - b.land);
+  for (let k = 0; k < 4; k++) { let moved = false; for (const e of others) { const gap = 12 + M.max(0, M.abs(e.x - h.x) - basketW() * .7) / 7; if (M.abs(land - e.land) < gap) { land = e.land + gap; moved = true } } if (!moved) break }
+  const fall = land - playT - 30; if (fall > base * 1.9) { h.lay = 0; return }
+  eggs.push({ x: h.x, y: shelfY() + 14, vy: 0, g: 2 * dist / (fall * fall), kind, rot: 0, wob: rnd(0, 6), born: 30, land });
 }
 
 let obs = [], items = [], parts = [];
