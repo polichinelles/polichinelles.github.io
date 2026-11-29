@@ -2745,6 +2745,24 @@ function render() {
 }
 
 
+// ---------- engine sound: follows the wheels and the throttle ----------
+let eng = null;
+const ENG_PITCH = { tracteur: 1, quad: 1.6, pickup: 1.2, monster: .78, carrosse: 1.4 };
+function engineTick() {
+  if (!AC) return;
+  const on = state === 'play' && !paused && OPTS.sfx && TR && !TR.dead && document.visibilityState !== 'hidden';
+  if (!eng) { if (!on) return;
+    eng = { o1: AC.createOscillator(), o2: AC.createOscillator(), lfo: AC.createOscillator(), lg: AC.createGain(), f: AC.createBiquadFilter(), g: AC.createGain() };
+    eng.o1.type = 'sawtooth'; eng.o2.type = 'square'; eng.lfo.type = 'sine'; eng.f.type = 'lowpass'; eng.f.frequency.value = 420; eng.g.gain.value = 0; eng.lg.gain.value = 6;
+    eng.lfo.connect(eng.lg); eng.lg.connect(eng.o1.frequency); eng.o1.connect(eng.f); eng.o2.connect(eng.f); eng.f.connect(eng.g).connect(AC.destination);
+    eng.o1.start(); eng.o2.start(); eng.lfo.start() }
+  const n = AC.currentTime, rear = TR && TR.wh ? TR.wh[0] : null, rpm = rear ? M.min(1.2, M.abs(rear.om) / (OMAX || .3)) : 0, k = ENG_PITCH[(TR && TR.V && TR.V.k) || 'tracteur'] || 1;
+  const f0 = (58 + rpm * 80 + thr * 26) * k;
+  eng.o1.frequency.setTargetAtTime(f0, n, .07); eng.o2.frequency.setTargetAtTime(f0 * 1.5, n, .07); eng.lfo.frequency.setTargetAtTime(8 + rpm * 14, n, .1);
+  eng.f.frequency.setTargetAtTime(300 + rpm * 500 + thr * 300, n, .1);
+  eng.g.gain.setTargetAtTime(on ? .03 + thr * .035 + rpm * .01 : 0, n, .06);
+}
+setInterval(engineTick, 50);
 // ---------- garage ----------
 const garEl = document.getElementById('gar'), garBtn = document.getElementById('garBtn');
 let garV = 0;
@@ -3122,5 +3140,6 @@ function loop(now) {
 requestAnimationFrame(loop);
 document.addEventListener('visibilitychange', () => { last = performance.now() });
 </script>
+<script src="ui.js"></script>
 </body>
 </html>

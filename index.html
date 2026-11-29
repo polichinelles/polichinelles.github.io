@@ -124,6 +124,19 @@
   .news li.new::after{content:'NOUVEAU';margin-left:auto;flex:none;font-size:9px;font-weight:700;color:#3a1a0a;background:#f2c230;border-radius:6px;padding:2px 5px;align-self:center}
   .news li .ic{font-size:18px;flex:none}.news li small{display:block;color:#9fe0ff;font-size:11px;margin-top:2px}
   .news .msg{color:#c9c2d8;font-size:13px;background:none}
+  #setBtn{position:fixed;right:calc(10px + env(safe-area-inset-right));top:calc(10px + env(safe-area-inset-top));z-index:20;width:46px;height:46px;border-radius:50%;border:2px solid #e6b830;background:rgba(28,24,56,.85);font-size:22px;line-height:1;display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer;box-shadow:0 3px 10px rgba(0,0,0,.4);-webkit-tap-highlight-color:transparent}
+  #setBtn:active{transform:scale(.92)}
+  #setP{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(10,8,24,.6);z-index:30}
+  #setP.on{display:flex}
+  #setP .box{background:#1c1838;border:3px solid #e6b830;border-radius:16px;width:min(88vw,340px);color:#fff;font:600 16px Georgia,serif;padding:14px 16px 16px;box-shadow:0 12px 34px rgba(0,0,0,.55)}
+  #setP h2{margin:0 0 4px;color:#e6b830;font-size:20px;text-align:center}
+  #setP .sub{text-align:center;font:400 12px Georgia,serif;color:#c9c2d8;margin-bottom:6px}
+  #setP .row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 4px;border-bottom:1px solid rgba(255,255,255,.1)}
+  #setP .row small{display:block;color:#c9c2d8;font-weight:400;font-size:12px;margin-top:2px}
+  #setP .tg{width:52px;height:30px;border-radius:15px;background:#5a5470;position:relative;flex:none;border:0;cursor:pointer;padding:0}
+  #setP .tg::after{content:'';position:absolute;left:3px;top:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:left .2s}
+  #setP .tg.on{background:#e6b830}#setP .tg.on::after{left:25px}
+  #setP .ok{display:block;margin:14px auto 0;font:700 15px Georgia,serif;padding:10px 26px;border-radius:9px;border:0;background:#e6b830;color:#2a2230;cursor:pointer}
 </style>
 </head>
 <body>
@@ -411,5 +424,25 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.se
 // refresh wallet / records when coming back from a game
 addEventListener('pageshow', e => { if (e.persisted) location.reload() });
 </script>
+<button id="setBtn" aria-label="Réglages" title="Réglages" data-silent>⚙️</button>
+<div id="setP" role="dialog" aria-modal="true" aria-label="Réglages"><div class="box"><h2>⚙️ Réglages</h2><div class="sub">Pour tous les jeux du Théâtre</div>
+  <div class="row"><span>🎵 Musique<small>Les musiques de fond de tous les jeux (le piano de La Traite reste actif)</small></span><button class="tg" data-k="music" aria-label="Musique" data-silent></button></div>
+  <div class="row"><span>🔊 Sons et bruitages<small>Boutons, moteurs, effets…</small></span><button class="tg" data-k="sfx" aria-label="Sons et bruitages" data-silent></button></div>
+  <div class="row"><span>📳 Vibrations<small id="vibNote"></small></span><button class="tg" data-k="vib" aria-label="Vibrations" data-silent></button></div>
+  <button class="ok">OK</button></div></div>
+<script>
+(function () {
+  const setP = document.getElementById('setP'), setBtn = document.getElementById('setBtn');
+  let O = { music: true, sfx: true, vib: true }; try { Object.assign(O, JSON.parse(localStorage.getItem('polichinelles_opts')) || {}) } catch (e) {}
+  const IS_IPHONE = /iPhone|iPod/.test(navigator.userAgent);
+  document.getElementById('vibNote').textContent = navigator.vibrate ? 'Petites secousses pendant le jeu' : (IS_IPHONE ? 'iPhone : petits retours haptiques (iOS 17.4 et +)' : 'Non disponible sur cet appareil');
+  function render() { setP.querySelectorAll('.tg').forEach(b => b.classList.toggle('on', !!O[b.dataset.k])) }
+  setBtn.onclick = () => { render(); setP.classList.add('on'); window.uiTick && uiTick('btn') };
+  setP.querySelector('.ok').onclick = () => { setP.classList.remove('on'); window.uiTick && uiTick('btn') };
+  setP.addEventListener('click', e => { if (e.target === setP) setP.classList.remove('on') });
+  setP.querySelectorAll('.tg').forEach(b => b.onclick = () => { O[b.dataset.k] = !O[b.dataset.k]; try { localStorage.setItem('polichinelles_opts', JSON.stringify(O)) } catch (e) {} render(); window.uiTick && uiTick(O[b.dataset.k] ? 'on' : 'off'); if (b.dataset.k === 'vib' && O.vib && navigator.vibrate) navigator.vibrate(60) });
+})();
+</script>
+<script src="ui.js"></script>
 </body>
 </html>
