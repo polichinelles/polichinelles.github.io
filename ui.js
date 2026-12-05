@@ -29,3 +29,29 @@
     uiTick(el.tagName === 'A' || el.classList.contains('card') ? 'nav' : 'btn');
   }, true);
 })();
+
+// ---------- offline play: scores made without network are sent when it comes back ----------
+(function () {
+  const RTDB = 'https://polichinelles-default-rtdb.europe-west1.firebasedatabase.app', KEY = 'polichinelles_pending';
+  let busy = false;
+  async function flush() {
+    if (busy || navigator.onLine === false) return;
+    let Q; try { Q = JSON.parse(localStorage.getItem(KEY) || '{}') } catch (e) { return }
+    const keys = Object.keys(Q); if (!keys.length) return;
+    busy = true;
+    for (const k of keys) {
+      try {
+        const r = await fetch(`${RTDB}/lb/${k}.json`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Q[k]) });
+        if (r.ok || r.status === 401 || r.status === 403) {   // sent, or a better score is already there
+          const cur = JSON.parse(localStorage.getItem(KEY) || '{}');
+          if (cur[k] && cur[k].score === Q[k].score) delete cur[k];
+          localStorage.setItem(KEY, JSON.stringify(cur));
+        }
+      } catch (e) { break }   // still offline
+    }
+    busy = false;
+  }
+  window.addEventListener('online', flush);
+  setTimeout(flush, 1500);
+  setInterval(flush, 60000);
+})();

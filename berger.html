@@ -405,7 +405,15 @@ function postFeed(k, extra) {
   try { const n = localStorage.getItem('polichinelles_name'); if (!n) return; fetch(`${RTDB}/feed.json`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ n, g: GAME, k, ts: { '.sv': 'timestamp' }, ...(extra || {}) }) }).catch(() => {}) } catch (e) {}
 }
 async function postScore(name, sc) {
-  const r = await fetch(`${RTDB}/lb/${LB_KEY}/${nameKey(name)}.json`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, score: sc }) });
+  let r;
+  try { r = await fetch(`${RTDB}/lb/${LB_KEY}/${nameKey(name)}.json`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, score: sc }) }) }
+  catch (e) {
+    // offline: keep the score on the phone, ui.js sends it when the network comes back
+    try { const Q = JSON.parse(localStorage.getItem('polichinelles_pending') || '{}'), k = LB_KEY + '/' + nameKey(name); if (!Q[k] || Q[k].score < sc) Q[k] = { name, score: sc }; localStorage.setItem('polichinelles_pending', JSON.stringify(Q)) } catch (e2) {}
+    const i = board.findIndex(b => nameKey(b.name) === nameKey(name)); if (i < 0) board.push({ name, score: sc }); else if (board[i].score < sc) board[i].score = sc;
+    board.sort((a, b) => b.score - a.score); try { localStorage.setItem(LB_CACHE, JSON.stringify(board)) } catch (e3) {}
+    return;
+  }
   if (!r.ok && r.status !== 401 && r.status !== 403) throw new Error(r.status);   // 401/403 = this name already has a better score
 }
 function qualifies(sc) { return boardStatus === 'ok' && sc > 0 && (board.length < LB_SIZE || sc > board[board.length - 1].score) }

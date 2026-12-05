@@ -1,7 +1,7 @@
 // Les Polichinelles - service worker
 // Network first (players always get the latest version when online), cache as a fallback (works offline).
-const CACHE = 'polichinelles-v89';
-const CORE = ['./', 'index.html', 'course.html', 'envol.html', 'tape.html', 'pyramide.html', 'jongleur.html', 'trampo.html', 'tir.html', 'tracteur.html', 'oeufs.html', 'shots/tracteur.jpg', 'shots/oeufs.jpg', 'loge.html', 'avatar.html', 'pass.html', 'pass.js', 'ui.js', 'roue.html', 'defis.html', 'briques.html', 'farandole.html', 'traversee.html', 'shots/briques.jpg', 'shots/farandole.jpg', 'shots/traversee.jpg', 'shots/course.jpg', 'shots/legend1.png', 'shots/legend2.png', 'shots/envol.jpg', 'shots/trampo.jpg', 'shots/tir.jpg', 'shots/tape.jpg', 'shots/pyramide.jpg', 'shots/jongleur.jpg', 'kart.html', 'three.module.min.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-180.png'];
+const CACHE = 'polichinelles-v90';
+const CORE = ['./', 'avatar.html', 'berger.html', 'briques.html', 'course.html', 'defis.html', 'envol.html', 'farandole.html', 'index.html', 'jongleur.html', 'kart.html', 'loge.html', 'marche.html', 'oeufs.html', 'pass.html', 'potager.html', 'pyramide.html', 'roue.html', 'tape.html', 'tir.html', 'tracteur.html', 'traite.html', 'trampo.html', 'traversee.html', 'pass.js', 'ui.js', 'three.module.min.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-180.png', 'shots/berger.jpg', 'shots/briques.jpg', 'shots/course.jpg', 'shots/envol.jpg', 'shots/farandole.jpg', 'shots/jongleur.jpg', 'shots/legend1.png', 'shots/legend2.png', 'shots/marche.jpg', 'shots/oeufs.jpg', 'shots/potager.jpg', 'shots/pyramide.jpg', 'shots/tape.jpg', 'shots/tir.jpg', 'shots/tracteur.jpg', 'shots/traite.jpg', 'shots/trampo.jpg', 'shots/traversee.jpg'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE)).then(() => self.skipWaiting()));
@@ -13,9 +13,14 @@ self.addEventListener('fetch', e => {
   const req = e.request, url = new URL(req.url);
   if (req.method !== 'GET' || url.origin !== location.origin) return;   // leaderboard requests go straight to the network
   e.respondWith(
-    fetch(req, { cache: 'no-store' }).then(res => {
-      if (res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(url.pathname === '/' ? './' : req, copy)) }
-      return res;
-    }).catch(() => caches.match(req, { ignoreSearch: true }).then(r => r || caches.match('./')))
+    // a weak signal (train, countryside) must not freeze the game: after 3.5 s the saved copy is used
+    new Promise((ok, ko) => {
+      const t = setTimeout(() => ko(new Error('slow')), 3500);
+      fetch(req, { cache: 'no-store' }).then(res => {
+        clearTimeout(t);
+        if (res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(url.pathname === '/' ? './' : req, copy)) }
+        ok(res);
+      }, e => { clearTimeout(t); ko(e) });
+    }).catch(() => caches.match(req, { ignoreSearch: true }).then(r => r || (req.mode === 'navigate' ? caches.match('./') : fetch(req))))
   );
 });
