@@ -891,6 +891,9 @@ function circ(k, x, y, r) { X.fillStyle = k; X.beginPath(); X.arc(x, y, r, 0, 6.
 const WARD = {
   costume: { label: 'Costume', items: [
     { id: 'c_classic', name: 'Classique', free: 1, v: { stripes: ['#d8402c', '#2e9a4c', '#3070d0'], sleeves: ['#d8402c', '#3070d0'], trim: '#e6b830' } },
+    { id: 'c_noel_pere', name: 'Père Noël', quest: 1, v: { stripes: ['#c8202c', '#ffffff', '#c8202c'], sleeves: ['#c8202c', '#ffffff'], trim: '#ffffff', belly: 1.25 } },
+    { id: 'c_noel_pull', name: 'Pull de Noël', quest: 1, v: { stripes: ['#c8202c', '#ffffff', '#2e7a3c'], sleeves: ['#2e7a3c', '#c8202c'], trim: '#ffffff', motif: 'zigzag' } },
+    { id: 'c_noel_sapin', name: 'Sapin de Noël', quest: 1, v: { stripes: ['#1f6b35', '#2e9a4c', '#1f6b35'], sleeves: ['#1f6b35', '#2e9a4c'], trim: '#f2c230', motif: 'etoiles' } },
     { id: 'c_ocean', name: 'Océan', price: 40, v: { stripes: ['#1e6fb8', '#2bb3c0', '#123e78'], sleeves: ['#2bb3c0', '#123e78'], trim: '#bfe9ff' } },
     { id: 'c_foret', name: 'Forêt', price: 40, v: { stripes: ['#2f7a3a', '#7bb04a', '#6b4a2a'], sleeves: ['#7bb04a', '#6b4a2a'], trim: '#e6c35a' } },
     { id: 'c_bonbon', name: 'Bonbon', price: 60, v: { stripes: ['#f27ab0', '#fff0f6', '#8fd3f4'], sleeves: ['#f27ab0', '#8fd3f4'], trim: '#ff4f9a' } },
@@ -970,6 +973,9 @@ const WARD = {
   ] },
   hat: { label: 'Chapeau', items: [
     { id: 'h_classic', name: 'Rouge', free: 1, v: { hat: '#d8402c', knob: 'ball', pattern: 0 } },
+    { id: 'h_noel_bonnet', name: 'Bonnet de Noël', quest: 1, v: { hat: '#c8202c', pattern: '#ffffff', knob: 'pompom' } },
+    { id: 'h_noel_renne', name: 'Bois de renne', quest: 1, v: { hat: '#8a5a2a', pattern: 0, knob: 'ball', hatShape: 'horns' } },
+    { id: 'h_noel_etoile', name: 'Étoile du sapin', quest: 1, v: { hat: '#2e9a4c', pattern: '#f2c230', knob: 'star' } },
     { id: 'h_bleu', name: 'Bleu', price: 25, v: { hat: '#3070d0', knob: 'ball', pattern: 0 } },
     { id: 'h_vert', name: 'Vert', price: 25, v: { hat: '#2e9a4c', knob: 'ball', pattern: 0 } },
     { id: 'h_raye', name: 'Rayé', price: 50, v: { hat: '#d8402c', knob: 'ball', pattern: '#f4f0e8' } },
@@ -1054,6 +1060,7 @@ const WARD = {
   ] },
   collar: { label: 'Col', items: [
     { id: 'k_aucun', name: 'Aucun', free: 1, v: { collar: 'none' } },
+    { id: 'k_noel_echarpe', name: 'Écharpe de Noël', quest: 1, v: { collar: 'scarf', collarColor: '#c8202c' } },
     { id: 'k_noeud', name: 'Nœud pap', price: 30, v: { collar: 'bow', collarColor: '#d8402c' } },
     { id: 'k_fraise', name: 'Fraise', price: 40, v: { collar: 'ruff' } },
     { id: 'k_echarpe', name: 'Écharpe', price: 40, v: { collar: 'scarf', collarColor: '#3070d0' } },

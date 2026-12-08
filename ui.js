@@ -129,7 +129,7 @@
     }
   }
   function start() {
-    decorate();
+    decorate(); try { advent() } catch (e) {}
     document.body.appendChild(cv); size(); flakes = Array.from({ length: N }, () => mk());
     addEventListener('resize', size); tick();
   }
@@ -167,6 +167,76 @@
       if (typeof restartTune === 'function') window.restartTune = function () { if (mus.gain) { xb = 0; mus.next = AC.currentTime + .05 } };
     }
   } catch (e) {}
+
+  // ---------- Advent calendar (home page, 1 - 25 December): stars every day, Christmas outfits on some days ----------
+  function advent() {
+    if (!home || m !== 11 || day > 25 || document.getElementById('xAvBtn')) return;
+    const Y = d.getFullYear(), KEY = 'polichinelles_avent_' + Y;
+    const GIFTS = { 3: ['h_noel_bonnet', '🎅', 'le Bonnet de Noël'], 7: ['k_noel_echarpe', '🧣', 'l’Écharpe de Noël'], 11: ['h_noel_renne', '🦌', 'les Bois de renne'],
+      15: ['c_noel_pull', '🧶', 'le Pull de Noël'], 19: ['c_noel_sapin', '🎄', 'le costume Sapin de Noël'], 24: ['c_noel_pere', '🎅', 'le costume Père Noël'], 25: ['h_noel_etoile', '⭐', 'l’Étoile du sapin'] };
+    const starsFor = n => n === 25 ? 200 : n === 24 ? 100 : 15 + ((n * 37) % 5) * 5;
+    let opened = []; try { opened = JSON.parse(localStorage.getItem(KEY)) || [] } catch (e) {}
+    const avail = () => Array.from({ length: Math.min(day, 25) }, (_, i) => i + 1).filter(n => !opened.includes(n));
+    const css = `
+#xAvBtn{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;box-sizing:border-box;margin:0 0 8px;padding:10px 12px;border-radius:999px;border:2px solid #e6b830;background:linear-gradient(#d42a36,#8e121d);color:#fff6d8;font:700 15px Georgia,serif;cursor:pointer;position:relative;box-shadow:0 4px 12px rgba(0,0,0,.35)}
+#xAvBtn .rdot{position:absolute;right:-4px;top:-6px}
+#xAv{position:fixed;inset:0;z-index:40;background:rgba(10,8,24,.75);display:none;align-items:center;justify-content:center}
+#xAv.on{display:flex}
+#xAv .box{background:linear-gradient(#173d24,#0f2a19);border:3px solid #e6b830;border-radius:18px;width:min(94vw,420px);max-height:92vh;overflow:auto;padding:14px 12px 14px;color:#fff;font:600 14px Georgia,serif;box-shadow:0 14px 40px rgba(0,0,0,.6)}
+#xAv h2{margin:0;text-align:center;color:#f3cf5a;font-size:21px}
+#xAv .sub{text-align:center;color:#d9ead9;font-weight:400;font-size:12px;margin:3px 0 10px}
+#xAv .grid{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
+#xAv .dr{aspect-ratio:1;border-radius:10px;border:2px solid rgba(230,184,48,.7);display:flex;flex-direction:column;align-items:center;justify-content:center;font:700 19px Georgia,serif;color:#fff6d8;cursor:pointer;position:relative;background:linear-gradient(135deg,#c8202c,#8e121d);box-shadow:inset 0 -3px 0 rgba(0,0,0,.25)}
+#xAv .dr:nth-child(3n){background:linear-gradient(135deg,#2e9a4c,#1f6b35)}#xAv .dr:nth-child(4n){background:linear-gradient(135deg,#d8a62e,#9a7414)}
+#xAv .dr small{font-size:15px;line-height:1}
+#xAv .dr.lock{filter:grayscale(.6) brightness(.6);cursor:default}
+#xAv .dr.done{background:#0b1f12;border-color:rgba(255,255,255,.2);color:#9fc5a8;font-size:20px;line-height:1.05}#xAv .dr.done b{font-size:11px}
+#xAv .dr.ready{animation:xRdy 1s ease-in-out infinite}
+@keyframes xRdy{50%{transform:scale(1.07);box-shadow:0 0 14px #ffd86b}}
+#xAv .dr.big{grid-column:span 6;aspect-ratio:auto;padding:10px;font-size:17px}
+#xAv .gift{display:none;text-align:center;padding:10px 6px 2px}
+#xAv .gift.on{display:block}
+#xAv .gift .e{font-size:58px;animation:xPop .5s cubic-bezier(.2,1.6,.4,1)}
+@keyframes xPop{0%{transform:scale(0) rotate(-30deg)}100%{transform:scale(1)}}
+#xAv .gift p{margin:6px 0;color:#fff6d8;font-size:16px}
+#xAv .ok{display:block;margin:12px auto 0;font:700 15px Georgia,serif;padding:10px 26px;border-radius:9px;border:0;background:#e6b830;color:#2a2230;cursor:pointer}
+`;
+    const st2 = document.createElement('style'); st2.textContent = css; document.head.appendChild(st2);
+    const btns = document.querySelector('.topbar .btns'); if (!btns) return;
+    const b = document.createElement('button'); b.id = 'xAvBtn'; b.type = 'button'; b.innerHTML = '🎁 Calendrier de l’Avent<span class="rdot" id="xAvDot" hidden>1</span>';
+    btns.insertBefore(b, btns.firstChild);
+    const ov = document.createElement('div'); ov.id = 'xAv'; ov.innerHTML = '<div class="box"><h2>🎄 Calendrier de l’Avent</h2><div class="sub">Une case par jour jusqu’à Noël · des étoiles et des tenues de Noël à gagner !</div><div class="grid"></div><div class="gift"></div><button class="ok" type="button">Fermer</button></div>';
+    document.body.appendChild(ov);
+    const grid = ov.querySelector('.grid'), gift = ov.querySelector('.gift');
+    const order = [7, 18, 3, 12, 22, 1, 15, 9, 20, 5, 24, 11, 2, 17, 13, 6, 21, 10, 4, 16, 19, 8, 14, 23, 25];
+    function dot() { const n = avail().length, e = document.getElementById('xAvDot'); e.hidden = !n; e.textContent = n }
+    function render() {
+      grid.innerHTML = order.map(n => {
+        const done = opened.includes(n), ok = n <= day, g = GIFTS[n];
+        const cls = 'dr' + (n === 25 ? ' big' : '') + (done ? ' done' : ok ? ' ready' : ' lock');
+        return `<div class="${cls}" data-n="${n}">${done ? (g ? g[1] : '⭐') + '<br><b>' + n + '</b>' : (n === 25 ? '🎁 25 · Noël ! 🎁' : n)}${!done && g && n !== 25 ? '<small>🎁</small>' : ''}</div>`;
+      }).join('');
+      dot();
+    }
+    function claim(n) {
+      let loge; try { loge = JSON.parse(localStorage.getItem('polichinelles_loge')) } catch (e) {}
+      loge = Object.assign({ wallet: 0, owned: [], eq: {}, stats: { games: 0, totalStars: 0, maxAct: 1, maxCombo: 0, masks: 0, traps: 0 }, seen: [] }, loge || {});
+      const stars = starsFor(n), g = GIFTS[n]; let item = null;
+      loge.wallet = (loge.wallet || 0) + stars;
+      if (g && !loge.owned.includes(g[0])) { loge.owned.push(g[0]); item = g }
+      try { localStorage.setItem('polichinelles_loge', JSON.stringify(loge)) } catch (e) {}
+      opened.push(n); try { localStorage.setItem(KEY, JSON.stringify(opened)) } catch (e) {}
+      const w = document.getElementById('wallet'); if (w) w.textContent = loge.wallet;
+      gift.innerHTML = `<div class="e">${item ? item[1] : '⭐'}</div><p><b>Case du ${n} décembre</b></p><p>+${stars} ⭐${item ? `<br>et ${item[2]} ! <small>(à porter dans La Loge)</small>` : ''}</p>`;
+      gift.classList.add('on'); grid.style.display = 'none';
+      window.uiTick && uiTick('on'); if (navigator.vibrate) try { navigator.vibrate([40, 40, 80]) } catch (e) {}
+    }
+    grid.addEventListener('click', e => { const el = e.target.closest('.dr'); if (!el || !el.classList.contains('ready')) return; claim(+el.dataset.n) });
+    b.onclick = () => { gift.classList.remove('on'); grid.style.display = ''; render(); ov.classList.add('on') };
+    ov.querySelector('.ok').onclick = () => { if (gift.classList.contains('on')) { gift.classList.remove('on'); grid.style.display = ''; render() } else ov.classList.remove('on') };
+    ov.addEventListener('click', e => { if (e.target === ov) ov.classList.remove('on') });
+    dot();
+  }
   document.body ? start() : document.addEventListener('DOMContentLoaded', start);
   // the opening screen is created before this script runs on the home page: put the hat on it too
   setTimeout(decorate, 50);
