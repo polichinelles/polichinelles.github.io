@@ -1,0 +1,114 @@
+// Les Polichinelles - opening screen: red curtain, logo, epic brass fanfare (original tune)
+(function () {
+  try { if (sessionStorage.getItem('poli_splash')) return } catch (e) {}
+  let O = {}; try { O = JSON.parse(localStorage.getItem('polichinelles_opts')) || {} } catch (e) {}
+  const MUSIC = O.music !== false, VIB = O.vib !== false;
+
+  const css = `
+#spl{position:fixed;inset:0;z-index:9999;overflow:hidden;background:transparent;display:flex;align-items:center;justify-content:center;cursor:pointer;-webkit-tap-highlight-color:transparent;font-family:Georgia,'Times New Roman',serif}
+#spl .beam{position:absolute;z-index:3;pointer-events:none;left:50%;top:-10%;width:130vmin;height:120%;transform:translateX(-50%);background:radial-gradient(ellipse at 50% 46%,rgba(255,214,120,.32),rgba(255,214,120,0) 55%);opacity:.5;transition:opacity .6s}
+#spl.go .beam{opacity:1}
+#spl .mid{position:relative;z-index:4;text-align:center;transform:scale(.9);transition:transform .5s cubic-bezier(.2,1.6,.4,1),opacity .5s}
+#spl.open .mid{transform:scale(1.25);opacity:0;transition:transform .9s ease-in,opacity .7s}
+#spl.open .beam{opacity:0}
+#spl.open .val{transform:translateY(-110%)}
+#spl .val{transition:transform 1.2s .3s ease-in}
+#spl.go .mid{transform:scale(1)}
+#spl .lg{background:#2a0a12;width:44vmin;max-width:230px;height:auto;border-radius:50%;border:4px solid #e6b830;box-shadow:0 0 0 6px rgba(230,184,48,.18),0 10px 40px rgba(0,0,0,.6);display:block;margin:0 auto}
+#spl .lg.bump{animation:splBump .28s ease-out}
+@keyframes splBump{0%{transform:scale(1)}40%{transform:scale(1.09)}100%{transform:scale(1)}}
+#spl h1{margin:18px 0 0;color:#f3cf5a;font-size:clamp(30px,9vmin,54px);letter-spacing:.04em;text-shadow:0 3px 0 #7a4a10,0 6px 18px rgba(0,0,0,.7);line-height:1}
+#spl h1 small{display:block;font-size:.34em;letter-spacing:.32em;color:#f5e8c4;text-shadow:0 2px 6px #000;margin-bottom:6px}
+#spl .tap{margin-top:26px;color:#fff3d0;text-shadow:0 2px 6px #000;font-size:17px;letter-spacing:.08em;animation:splPulse 1.3s ease-in-out infinite}
+#spl.go .tap{visibility:hidden}
+@keyframes splPulse{50%{opacity:.35}}
+#spl .cur{position:absolute;top:0;bottom:0;width:51%;z-index:2;background:repeating-linear-gradient(90deg,#5e0812 0,#9c1424 4vmin,#c42a36 6vmin,#8a1020 9vmin,#5e0812 12vmin);box-shadow:inset 0 -30px 40px rgba(0,0,0,.45);transition:transform 1.5s cubic-bezier(.65,0,.3,1)}
+#spl .cur::after{content:'';position:absolute;left:0;right:0;bottom:0;height:16px;background:repeating-linear-gradient(90deg,#e6b830 0 6px,#a87a14 6px 10px)}
+#spl .cL{left:0;transform-origin:left}#spl .cR{right:0}
+#spl.open .cL{transform:translateX(-102%)}#spl.open .cR{transform:translateX(102%)}
+#spl .val{position:absolute;left:0;right:0;top:0;height:9vmin;min-height:46px;z-index:3;background:repeating-linear-gradient(90deg,#7c0d1a 0,#b81e2c 5vmin,#7c0d1a 10vmin);border-bottom:6px solid #e6b830;box-shadow:0 6px 16px rgba(0,0,0,.5);border-radius:0 0 50% 50%/0 0 30% 30%}
+#spl.away{pointer-events:none}
+#spl .sp{position:absolute;width:6px;height:6px;border-radius:50%;background:#ffd86b;z-index:4;opacity:0}
+#spl.go .sp{animation:splSp 1.6s ease-out forwards}
+@keyframes splSp{0%{opacity:1;transform:translate(0,0) scale(1)}100%{opacity:0;transform:translate(var(--x),var(--y)) scale(.3)}}
+`;
+  const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
+  const el = document.createElement('div'); el.id = 'spl';
+  el.innerHTML = `<div class="beam"></div><div class="mid"><img class="lg" src="icon-512.png" alt=""><h1><small>LE THÉÂTRE DES</small>POLICHINELLES</h1><div class="tap">▶ Touche pour entrer</div></div>` +
+    Array.from({ length: 22 }, (_, i) => { const a = i / 22 * 6.283, r = 120 + (i % 3) * 50; return `<i class="sp" style="left:50%;top:42%;--x:${Math.cos(a) * r}px;--y:${Math.sin(a) * r}px;animation-delay:${.05 * (i % 4)}s"></i>` }).join('') +
+    `<div class="cur cL"></div><div class="cur cR"></div><div class="val"></div>`;
+  const add = () => document.body.appendChild(el);
+  document.body ? add() : document.addEventListener('DOMContentLoaded', add);
+
+  // ---------- the fanfare: brass, timpani, snare and cymbals, all synthesised ----------
+  function fanfare() {
+    const AC = new (window.AudioContext || window.webkitAudioContext)();
+    const out = AC.createGain(); out.gain.value = .55;
+    const comp = AC.createDynamicsCompressor(); out.connect(comp).connect(AC.destination);
+    // a short reverb so it sounds like a hall
+    const rv = AC.createConvolver(), len = AC.sampleRate * 1.6, ir = AC.createBuffer(2, len, AC.sampleRate);
+    for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.6) }
+    rv.buffer = ir; const rg = AC.createGain(); rg.gain.value = .28; rv.connect(rg).connect(out);
+    const noise = (() => { const b = AC.createBuffer(1, AC.sampleRate * 2, AC.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; return b })();
+    const T0 = AC.currentTime + .05, F = n => 440 * Math.pow(2, (n - 69) / 12);
+    const bus = g => { g.connect(out); g.connect(rv) };
+
+    function brass(n, t, d, v = .16) {
+      const g = AC.createGain(), f = AC.createBiquadFilter(); f.type = 'lowpass'; f.Q.value = 1.2;
+      f.frequency.setValueAtTime(F(n) * 1.2, T0 + t); f.frequency.linearRampToValueAtTime(F(n) * 6, T0 + t + .06); f.frequency.exponentialRampToValueAtTime(F(n) * 3, T0 + t + d);
+      g.gain.setValueAtTime(0, T0 + t); g.gain.linearRampToValueAtTime(v, T0 + t + .035); g.gain.setTargetAtTime(v * .7, T0 + t + .05, .1); g.gain.setTargetAtTime(0, T0 + t + d, .07);
+      for (const dt of [-6, 5]) { const o = AC.createOscillator(); o.type = 'sawtooth'; o.frequency.value = F(n); o.detune.value = dt; o.connect(f); o.start(T0 + t); o.stop(T0 + t + d + .5) }
+      f.connect(g); bus(g);
+    }
+    function chord(ns, t, d, v = .07) { ns.forEach(n => brass(n, t, d, v)) }
+    function timp(t, n = 43, v = .7) {
+      const o = AC.createOscillator(), g = AC.createGain(); o.type = 'sine';
+      o.frequency.setValueAtTime(F(n) * 1.5, T0 + t); o.frequency.exponentialRampToValueAtTime(F(n), T0 + t + .08);
+      g.gain.setValueAtTime(v, T0 + t); g.gain.exponentialRampToValueAtTime(.001, T0 + t + .9);
+      o.connect(g); bus(g); o.start(T0 + t); o.stop(T0 + t + 1);
+      const s = AC.createBufferSource(), sf = AC.createBiquadFilter(), sg = AC.createGain(); s.buffer = noise; sf.type = 'lowpass'; sf.frequency.value = 400;
+      sg.gain.setValueAtTime(v * .5, T0 + t); sg.gain.exponentialRampToValueAtTime(.001, T0 + t + .15); s.connect(sf).connect(sg); bus(sg); s.start(T0 + t); s.stop(T0 + t + .2);
+    }
+    function snare(t, v = .25, d = .12) {
+      const s = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain(); s.buffer = noise; f.type = 'bandpass'; f.frequency.value = 1900; f.Q.value = .8;
+      g.gain.setValueAtTime(v, T0 + t); g.gain.exponentialRampToValueAtTime(.001, T0 + t + d); s.connect(f).connect(g); bus(g); s.start(T0 + t, Math.random()); s.stop(T0 + t + d + .02);
+    }
+    function crash(t, v = .22) {
+      const s = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain(); s.buffer = noise; f.type = 'highpass'; f.frequency.value = 5000;
+      g.gain.setValueAtTime(v, T0 + t); g.gain.exponentialRampToValueAtTime(.001, T0 + t + 1.8); s.connect(f).connect(g); bus(g); s.start(T0 + t); s.stop(T0 + t + 1.9);
+    }
+
+    const b = .2;   // one eighth note
+    // snare roll building up, timpani underneath
+    for (let i = 0; i < 16; i++) snare(i * .04, .05 + i * .012, .06);
+    timp(0, 43, .3); timp(.32, 43, .45);
+    // ta-ta-taaa! (original heroic call in G)
+    const hits = [];
+    const mel = [[0, 67, 1], [1, 67, .5], [1.5, 67, .5], [2, 74, 3], [5, 71, 1], [6, 72, 1], [7, 74, 1], [8, 76, 2], [10, 74, 1], [11, 72, .5], [11.5, 71, .5], [12, 72, 1], [13, 69, 1], [14, 79, 6]];
+    const S = .66;
+    mel.forEach(([t, n, d]) => { brass(n, S + t * b, d * b * .95, .15); brass(n - 12, S + t * b, d * b * .95, .07) });
+    // chords and drums on the strong beats
+    const bar = [[0, [55, 59, 62], 43], [2, [55, 59, 62], 43], [5, [52, 55, 59], 40], [8, [48, 52, 55, 60], 36], [12, [50, 54, 57], 38], [14, [43, 55, 59, 62, 67], 43]];
+    bar.forEach(([t, c, bn], i) => { chord(c, S + t * b, (i === 5 ? 6 : 2) * b, i === 5 ? .075 : .055); brass(bn - 12, S + t * b, (i === 5 ? 6 : 2) * b, .1); timp(S + t * b, bn - 0, .7); hits.push(S + t * b) });
+    [1, 3, 4, 6, 7, 9, 10, 11, 13].forEach(t => snare(S + t * b, .16));
+    crash(S); crash(S + 8 * b, .16); crash(S + 14 * b, .3);
+    for (let i = 0; i < 6; i++) timp(S + 14 * b + .6 + i * .07, 43, .25 - i * .03);   // final rumble
+    return { AC, hits: hits.map(h => h + .05), end: S + 20 * b };
+  }
+
+  let started = false;
+  function go() {
+    if (started) return; started = true;
+    try { sessionStorage.setItem('poli_splash', '1') } catch (e) {}
+    el.classList.add('go');
+    const lg = el.querySelector('.lg');
+    let hits = [0, .66, 1.06, 1.66, 2.26, 3.06, 3.46], end = 4.6;
+    if (MUSIC) { try { const f = fanfare(); hits = f.hits; end = f.end + .6; setTimeout(() => f.AC.close().catch(() => {}), (end + 2.5) * 1000) } catch (e) {} }
+    hits.forEach(h => setTimeout(() => { lg.classList.remove('bump'); void lg.offsetWidth; lg.classList.add('bump'); if (VIB && navigator.vibrate) navigator.vibrate(30) }, h * 1000));
+    setTimeout(() => el.classList.add('open'), (MUSIC ? 2.1 : .5) * 1000);
+    setTimeout(() => el.classList.add('away'), (MUSIC ? 2.6 : 1) * 1000);
+    setTimeout(() => el.remove(), (MUSIC ? 4 : 2.2) * 1000);
+  }
+  el.addEventListener('pointerdown', go);
+  el.addEventListener('keydown', go);
+})();
