@@ -144,6 +144,7 @@
   #setP .nmIn button{font:700 14px Georgia,serif;padding:8px 12px;border-radius:8px;border:0;background:#e6b830;color:#2a2230;cursor:pointer}
   #setP .nmIn button:disabled{opacity:.5}
   #setP #setNameMsg{display:block;color:#c9c2d8;font:400 12px Georgia,serif;margin-top:5px}
+  #setP .meBtn{margin-top:6px;font:700 14px Georgia,serif;padding:7px 12px;border-radius:8px;border:0;background:#e6b830;color:#2a2230;cursor:pointer}
   #setP #setNameMsg.bad{color:#ff9d8a}#setP #setNameMsg.good{color:#9be39b}
   #setP .ok{display:block;margin:14px auto 0;font:700 15px Georgia,serif;padding:10px 26px;border-radius:9px;border:0;background:#e6b830;color:#2a2230;cursor:pointer}
 </style>
@@ -460,6 +461,8 @@ addEventListener('pageshow', e => { if (e.persisted) location.reload() });
   const fillName = () => { nmI.value = curName(); msg(curName() ? NM_HINT : 'Choisis un nom pour apparaître dans les classements.') };
   setBtn.addEventListener('click', fillName);
   nmI.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); nmB.click() } });
+  let force = null, mine = []; try { mine = JSON.parse(localStorage.getItem('polichinelles_names') || '[]') } catch (e) {}
+  nmI.addEventListener('input', () => { force = null });
   nmB.onclick = async () => {
     const n = nmI.value.replace(/[\u0000-\u001f<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 16), old = curName();
     if (n.length < 2) return msg('Écris au moins 2 lettres.', 'bad');
@@ -468,11 +471,17 @@ addEventListener('pageshow', e => { if (e.persisted) location.reload() });
       nmB.disabled = true; msg('Vérification…');
       try {
         const r = await fetch(`https://polichinelles-default-rtdb.europe-west1.firebasedatabase.app/looks/${keyOf(n)}.json`);
-        if (r.ok && (await r.json()) !== null) { nmB.disabled = false; return msg('Ce nom est déjà pris par un autre joueur, choisis-en un autre.', 'bad') }
+        if (r.ok && (await r.json()) !== null && !mine.includes(keyOf(n)) && force !== keyOf(n)) {
+          nmB.disabled = false; force = null;
+          msg('Ce nom est déjà utilisé. Si c’est ton ancien nom, appuie sur « C’est moi ».', 'bad');
+          const me = document.createElement('button'); me.type = 'button'; me.textContent = '🙋 C’est moi'; me.className = 'meBtn';
+          me.onclick = () => { force = keyOf(n); nmB.click() }; nmM.appendChild(document.createElement('br')); nmM.appendChild(me);
+          return;
+        }
       } catch (e) {}   // offline: we cannot check, the name is kept anyway
       nmB.disabled = false;
     }
-    try { localStorage.setItem('polichinelles_name', n); localStorage.removeItem('polichinelles_look_up') } catch (e) {}
+    try { for (const k of [keyOf(old), keyOf(n)]) if (old && !mine.includes(k)) mine.push(k); localStorage.setItem('polichinelles_names', JSON.stringify(mine)); localStorage.setItem('polichinelles_name', n); localStorage.removeItem('polichinelles_look_up') } catch (e) {}
     msg(old ? `C’est fait ! Tu t’appelles maintenant ${n}. Tes anciens scores restent sous « ${old} ».` : `C’est fait ! Bienvenue ${n} 🎭`, 'good');
     window.uiTick && uiTick('on');
     setTimeout(() => location.reload(), 1800);
