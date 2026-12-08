@@ -34,7 +34,7 @@
 `;
   const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
   const el = document.createElement('div'); el.id = 'spl';
-  el.innerHTML = `<div class="beam"></div><div class="mid"><img class="lg" src="icon-512.png" alt=""><h1><small>LE THÉÂTRE DES</small>POLICHINELLES</h1></div>` +
+  el.innerHTML = `<div class="beam"></div><div class="mid"><img class="lg" src="logo-512.png" alt=""><h1><small>LE THÉÂTRE DES</small>POLICHINELLES</h1></div>` +
     Array.from({ length: 22 }, (_, i) => { const a = i / 22 * 6.283, r = 120 + (i % 3) * 50; return `<i class="sp" style="left:50%;top:42%;--x:${Math.cos(a) * r}px;--y:${Math.sin(a) * r}px;animation-delay:${.05 * (i % 4)}s"></i>` }).join('') +
     `<div class="cur cL"></div><div class="cur cR"></div><div class="val"></div>`;
   const add = () => document.body.appendChild(el);
