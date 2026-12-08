@@ -72,6 +72,13 @@
 #xGar svg{width:100%;height:44px;display:block}
 #xGar .b{animation:xTw 1.6s ease-in-out infinite}
 @keyframes xTw{50%{opacity:.35}}
+.xCap{position:relative}
+.xCap::before{content:'';position:absolute;left:-2px;right:-2px;top:-2px;height:13px;z-index:6;pointer-events:none;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 13' preserveAspectRatio='none'%3E%3Cpath d='M0 0H60V5C56 5 55 11 51 11S47 6 43 6 39 12 34 12 30 6 26 6 22 10 18 10 14 5 10 5 6 9 3 9 0 5 0 5Z' fill='%23fbfdff'/%3E%3Cpath d='M0 5C3 5 3 9 6 9' stroke='%23d8e6f5' fill='none'/%3E%3C/svg%3E") repeat-x;background-size:60px 13px;filter:drop-shadow(0 2px 1px rgba(0,0,0,.25))}
+#xRib{display:block;width:max-content;margin:6px auto 0;padding:4px 14px;border-radius:999px;background:linear-gradient(#c8202c,#8e121d);border:2px solid #e6b830;color:#fff6d8;font:700 13px Georgia,serif;letter-spacing:.04em;box-shadow:0 3px 10px rgba(0,0,0,.4)}
+#xSleigh{position:fixed;top:64px;left:100%;z-index:21;pointer-events:none;font-size:26px;white-space:nowrap;filter:drop-shadow(0 2px 3px rgba(0,0,0,.4))}
+#xSleigh.fly{animation:xFly 9s linear forwards}
+@keyframes xFly{0%{transform:translate(0,0)}25%{transform:translate(-35vw,-14px)}50%{transform:translate(-70vw,6px)}75%{transform:translate(-105vw,-10px)}100%{transform:translate(calc(-100vw - 220px),0)}}
+
 `;
   const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
 
@@ -81,6 +88,14 @@
   function decorate() {
     if (home) {
       hatOn(document.querySelector('.logo'));
+      document.querySelectorAll('.card, .pass > a, .champ, .news > div, .gen > div').forEach(e => e.classList.add('xCap'));
+      const h1 = document.querySelector('header h1');
+      if (h1 && !document.getElementById('xRib')) h1.insertAdjacentHTML('afterend', '<span id="xRib">🎄 Joyeux Noël au Théâtre ! 🎁</span>');
+      if (!document.getElementById('xSleigh')) {
+        const sl = document.createElement('div'); sl.id = 'xSleigh'; sl.textContent = '🦌 🦌 🛷🎅✨'; document.body.appendChild(sl);
+        const fly = () => { if (document.hidden) return; sl.classList.remove('fly'); void sl.offsetWidth; sl.classList.add('fly') };
+        setTimeout(fly, 3500); setInterval(fly, 28000);
+      }
       if (!document.getElementById('xGar')) {
         const cols = ['#ff4b4b', '#ffd34d', '#4fd16a', '#5fb7ff', '#ff8ad8'];
         let bulbs = '';
@@ -118,6 +133,40 @@
     document.body.appendChild(cv); size(); flakes = Array.from({ length: N }, () => mk());
     addEventListener('resize', size); tick();
   }
+
+  // ---------- Christmas music: the games' background tune becomes Jingle Bells (public domain, 1857) with sleigh bells ----------
+  try {
+    if (typeof musicTick === 'function' && typeof mus !== 'undefined' && typeof voice === 'function' && typeof NOTE === 'function') {
+      const JB = 'E5 E5 E5:2 E5 E5 E5:2 E5 G5 C5:1.5 D5:.5 E5:4 F5 F5 F5:1.5 F5:.5 F5 E5 E5 E5:.5 E5:.5 E5 D5 D5 E5 D5:2 G5:2 ' +
+                 'E5 E5 E5:2 E5 E5 E5:2 E5 G5 C5:1.5 D5:.5 E5:4 F5 F5 F5:1.5 F5:.5 F5 E5 E5 E5:.5 E5:.5 G5 G5 F5 D5 C5:4';
+      const JM = []; let jb = 0; for (const t of JB.split(' ')) { const [n, d] = t.split(':'); JM.push({ b: jb, d: +(d || 1), f: NOTE(n) }); jb += +(d || 1) }
+      const JC = ['C3', 'C3', 'C3', 'C3', 'F2', 'C3', 'G2', 'G2', 'C3', 'C3', 'C3', 'C3', 'F2', 'C3', 'G2', 'C3'];
+      const JT = { C3: ['E4', 'G4'], F2: ['A3', 'C4'], G2: ['B3', 'F4'] };
+      const JLOOP = 64; let xb = 0;   // counted in half beats so the dotted notes fall right
+      let nz = null;
+      function bells(t0, v) {
+        if (!nz) { nz = AC.createBuffer(1, AC.sampleRate * .3, AC.sampleRate); const d = nz.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 3) }
+        const s = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain(); s.buffer = nz; f.type = 'highpass'; f.frequency.value = 6500; g.gain.value = v;
+        s.connect(f).connect(g).connect(mus.gain); s.start(t0); s.stop(t0 + .3);
+      }
+      const quietInPlay = /state === 'play'\) return/.test(musicTick.toString());   // La Traite: the piano plays during the game
+      window.musicTick = function () {
+        if (!AC || !mus.gain) return;
+        if (quietInPlay && state === 'play') return;
+        while (mus.next < AC.currentTime + .15) {
+          const spb = 60 / musicBpm() * 1.0, half = spb / 2, t0 = Math.max(mus.next, AC.currentTime), hb = xb, b = hb / 2, bar = Math.floor(b / 4) % 16, inBar = b % 4, ch = JC[bar];
+          if (hb % 2 === 0) {
+            if (inBar === 0 || inBar === 2) voice(NOTE(ch) * (inBar === 2 ? 1.5 : 1), t0, spb * .8, 'triangle', .22, 0);
+            else { for (const n of JT[ch]) voice(NOTE(n), t0, spb * .4, 'square', .03, 1500) }
+          }
+          bells(t0, hb % 2 === 0 ? .09 : .045);
+          for (const n of JM) if (n.b === b) { voice(n.f, t0, spb * n.d * .9, 'square', .05, 2600); voice(n.f * 2, t0, spb * n.d * .8, 'triangle', .02, 0); voice(n.f * 4, t0, .25, 'sine', .02, 0) }
+          xb = (hb + 1) % (JLOOP * 2); mus.next = t0 + half;
+        }
+      };
+      if (typeof restartTune === 'function') window.restartTune = function () { if (mus.gain) { xb = 0; mus.next = AC.currentTime + .05 } };
+    }
+  } catch (e) {}
   document.body ? start() : document.addEventListener('DOMContentLoaded', start);
   // the opening screen is created before this script runs on the home page: put the hat on it too
   setTimeout(decorate, 50);

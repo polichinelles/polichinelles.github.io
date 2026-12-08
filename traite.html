@@ -729,7 +729,11 @@ const SONGS = [
   ['Le printemps (Vivaldi)', 1, 'E4 G#4 G#4 G#4 F#4 E4 B4:2 B4 A4 G#4 G#4 G#4 F#4 E4 B4:2 B4 A4 G#4 A4 B4 A4 G#4 F#4:2 E4 G#4 G#4 G#4 F#4 E4 B4:2 B4 A4 G#4 G#4 G#4 F#4 E4 B4:2 B4 A4 G#4 A4 B4 A4 G#4 E4:2'],
   ['Habanera (Carmen)', 1, 'D5 C#5 C5:2 B4 A#4 A4:2 G#4 G4 F4 E4:2 F4 E4 D#4 E4 F4:2 E4:2 A4:2 D5 C#5 C5:2 B4 A#4 A4:2 G#4 G4 F4 E4:2 F4 E4 D#4 E4 F4 E4 D4:2'],
   ['Le roi de la montagne (Grieg)', 1, 'A3 B3 C4 D4 E4 C4 E4:2 D#4 B3 D#4:2 D4 A#3 D4:2 A3 B3 C4 D4 E4 C4 E4 A4 G4 E4 C4 E4 G4:2 A3 B3 C4 D4 E4 C4 E4:2 D#4 B3 D#4:2 D4 A#3 D4:2 A3 B3 C4 D4 E4 C4 E4 A4 G4 E4 C4 E4 G4:2 E4 F#4 G#4 A4 B4 G#4 B4:2 C5 G#4 C5:2 B4 G#4 B4:2 E4 F#4 G#4 A4 B4 G#4 B4:2 C5 G#4 C5:2 B4:2'],
-  ['Le galop infernal (French cancan)', 1, 'G4 C5 C5 D5 F5 E5 D5 G5 G5 G5 A5 E5 F5 D5 D5 D5 F5 E5 D5 C5 C6 B5 A5 G5 F5 E5 D5 G4 C5 C5 D5 F5 E5 D5 G5 G5 G5 A5 E5 F5 D5 D5 D5 F5 E5 D5 C5 G5 D5 E5 C5:2']];
+  ['Le galop infernal (French cancan)', 1, 'G4 C5 C5 D5 F5 E5 D5 G5 G5 G5 A5 E5 F5 D5 D5 D5 F5 E5 D5 C5 C6 B5 A5 G5 F5 E5 D5 G4 C5 C5 D5 F5 E5 D5 G5 G5 G5 A5 E5 F5 D5 D5 D5 F5 E5 D5 C5 G5 D5 E5 C5:2'],
+  ['Douce nuit (Noël)', 1, 'G4:2 A4 G4 E4:3 G4:2 A4 G4 E4:3 D5:2 D5 B4:3 C5:2 C5 G4:3 A4:2 A4 C5 B4 A4 G4:2 A4 G4 E4:3 A4:2 A4 C5 B4 A4 G4:2 A4 G4 E4:3 D5:2 D5 F5 D5 B4 C5:3 E5:3 C5 G4 E4 G4 F4 D4 C4:3'],
+  ['Mon beau sapin (Noël)', 1, 'C4 F4 F4 F4:2 G4 A4 A4 A4:2 A4 G4 A4 A#4:2 E4 G4 F4:2 C5 C5 A4 D5:2 C5 C5 A#4 A#4:2 A#4 A#4 G4 C5:2 A#4 A#4 A4 A4:2 C4 F4 F4 F4:2 G4 A4 A4 A4:2 A4 G4 A4 A#4:2 E4 G4 F4:2'],
+  ['Joyeux Noël (We wish you)', 1, 'G4 C5 C5 D5 C5 B4 A4 A4 A4 D5 D5 E5 D5 C5 B4 G4 G4 E5 E5 F5 E5 D5 C5 A4 G4 G4 A4 D5 B4 C5:2 G4 C5 C5 C5 B4:2 B4 C5 B4 A4 G4:2 D5 E5 D5 C5 G5 G4 G4 G4 A4 D5 B4 C5:2'],
+  ['Deck the halls (Noël)', 1, 'G4:2 F4 E4 D4 C4 D4 E4 C4 D4 E4 F4 D4 E4:2 D4 C4 B3 C4:2 G4:2 F4 E4 D4 C4 D4 E4 C4 D4 E4 F4 D4 E4:2 D4 C4 B3 C4:2 D4:2 E4 F4 D4:2 E4 F4 G4 D4 E4 F#4 G4 A4 B4 C5 B4 A4 G4:2 G4:2 F4 E4 D4 C4 D4 E4 C4 A4 A4 A4 G4 F4:2 E4 D4 C4:2']];
 let curSong = 0, lives = 3, wrongs = [], rings = [], rows = [], burstP = [], wrongCell = null, pos = 0, started = false, tspd = 0, songI = 0, songLoop = 0, nextRow = 0, noteI = 0, lastLane = -1, tilesHit = 0, deadT = 0, holdBy = {}, songBan = 0, songsDone = 0, press = [0, 0, 0, 0];
 const NL = 4;
 function boardW() { return LAND ? M.min(W * .7, 460) : W - 4 }
@@ -743,7 +747,10 @@ function parseSong(s) { return s[2].split(' ').map(t => { const [n, d] = t.split
 let SONGP = SONGS.map(parseSong), playlist = [], plI = 0;
 const EASY = [0, 1, 2, 3, 8, 9];
 function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = M.floor(M.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]] } return a }
-function makePlaylist() { const first = EASY[M.floor(M.random() * EASY.length)]; playlist = [first, ...shuffle(SONGS.map((_, i) => i).filter(i => i !== first))]; plI = 0 }
+function makePlaylist() {
+  // Christmas season: the carols come first (Vive le vent + the 4 carols at the end of the list)
+  if (window.POLI_XMAS) { const XM = [4, ...SONGS.map((s, i) => /Noël/.test(s[0]) ? i : -1).filter(i => i >= 0)]; shuffle(XM); playlist = [...XM, ...shuffle(SONGS.map((_, i) => i).filter(i => !XM.includes(i)))]; plI = 0; return }
+  const first = EASY[M.floor(M.random() * EASY.length)]; playlist = [first, ...shuffle(SONGS.map((_, i) => i).filter(i => i !== first))]; plI = 0 }
 // adds the next tiles: one per note of the current song, never twice in a row in the same column
 function genRows() {
   while (nextRow < pos + 7) {
