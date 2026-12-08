@@ -5,7 +5,7 @@
   const MUSIC = O.music !== false, VIB = O.vib !== false;
 
   const css = `
-#spl{position:fixed;inset:0;z-index:9999;overflow:hidden;background:transparent;display:flex;align-items:center;justify-content:center;cursor:pointer;-webkit-tap-highlight-color:transparent;font-family:Georgia,'Times New Roman',serif}
+#spl{position:fixed;inset:0;z-index:9999;overflow:hidden;background:transparent;display:flex;align-items:center;justify-content:center;pointer-events:none;-webkit-tap-highlight-color:transparent;font-family:Georgia,'Times New Roman',serif}
 #spl .beam{position:absolute;z-index:3;pointer-events:none;left:50%;top:-10%;width:130vmin;height:120%;transform:translateX(-50%);background:radial-gradient(ellipse at 50% 46%,rgba(255,214,120,.32),rgba(255,214,120,0) 55%);opacity:.5;transition:opacity .6s}
 #spl.go .beam{opacity:1}
 #spl .mid{position:relative;z-index:4;text-align:center;transform:scale(.9);transition:transform .5s cubic-bezier(.2,1.6,.4,1),opacity .5s}
@@ -34,19 +34,14 @@
 `;
   const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
   const el = document.createElement('div'); el.id = 'spl';
-  el.innerHTML = `<div class="beam"></div><div class="mid"><img class="lg" src="icon-512.png" alt=""><h1><small>LE THÉÂTRE DES</small>POLICHINELLES</h1><div class="tap">▶ Touche pour entrer</div></div>` +
+  el.innerHTML = `<div class="beam"></div><div class="mid"><img class="lg" src="icon-512.png" alt=""><h1><small>LE THÉÂTRE DES</small>POLICHINELLES</h1></div>` +
     Array.from({ length: 22 }, (_, i) => { const a = i / 22 * 6.283, r = 120 + (i % 3) * 50; return `<i class="sp" style="left:50%;top:42%;--x:${Math.cos(a) * r}px;--y:${Math.sin(a) * r}px;animation-delay:${.05 * (i % 4)}s"></i>` }).join('') +
     `<div class="cur cL"></div><div class="cur cR"></div><div class="val"></div>`;
   const add = () => document.body.appendChild(el);
   document.body ? add() : document.addEventListener('DOMContentLoaded', add);
 
   // ---------- the fanfare: brass, timpani, snare and cymbals, all synthesised ----------
-  function fanfare() {
-    // iPhone: media channel, so it is heard even with the silent switch on
-    try { if (navigator.audioSession) navigator.audioSession.type = 'playback' } catch (e) {}
-    const AC = new (window.AudioContext || window.webkitAudioContext)();
-    if (AC.state !== 'running') { const r = AC.resume(); if (r && r.catch) r.catch(() => {}) }
-    try { const sb = AC.createBuffer(1, 1, 22050), ss = AC.createBufferSource(); ss.buffer = sb; ss.connect(AC.destination); ss.start(0) } catch (e) {}
+  function fanfare(AC) {
     const out = AC.createGain(); out.gain.value = .55;
     const comp = AC.createDynamicsCompressor(); out.connect(comp).connect(AC.destination);
     // a short reverb so it sounds like a hall
@@ -97,21 +92,38 @@
     return { AC, hits: hits.map(h => h + .05), end: S + 11 * b };
   }
 
-  let started = false;
+  let started = false, played = false, AC = null;
+  function bump(hits) {
+    const lg = el.querySelector('.lg');
+    hits.forEach(h => setTimeout(() => { lg.classList.remove('bump'); void lg.offsetWidth; lg.classList.add('bump'); if (VIB && navigator.vibrate) try { navigator.vibrate(30) } catch (e) {} }, h * 1000));
+  }
+  function play() {
+    if (played || !MUSIC || !AC || AC.state !== 'running') return false;
+    played = true;
+    try { fanfare(AC); setTimeout(() => AC.close().catch(() => {}), 5000) } catch (e) {}
+    return true;
+  }
   function go() {
     if (started) return; started = true;
     try { sessionStorage.setItem('poli_splash', '1') } catch (e) {}
     el.classList.add('go');
-    const lg = el.querySelector('.lg');
-    let hits = [.34, .68, 1.02, 1.19], end = 2.5;
-    if (MUSIC) { try { const f = fanfare(); hits = f.hits; setTimeout(() => f.AC.close().catch(() => {}), 5000) } catch (e) {} }
-    hits.forEach(h => setTimeout(() => { lg.classList.remove('bump'); void lg.offsetWidth; lg.classList.add('bump'); if (VIB && navigator.vibrate) navigator.vibrate(30) }, h * 1000));
-    setTimeout(() => el.classList.add('open'), (MUSIC ? 1.05 : .3) * 1000);
-    setTimeout(() => el.classList.add('away'), (MUSIC ? 1.4 : .7) * 1000);
-    setTimeout(() => el.remove(), (MUSIC ? 2.2 : 1.5) * 1000);
+    bump([.42, .76, 1.1, 1.27]);
+    setTimeout(() => el.classList.add('open'), 1050);
+    setTimeout(() => el.classList.add('away'), 1400);
+    setTimeout(() => el.remove(), 2200);
   }
-  // phones only allow sound when the finger is lifted (touchend / click), not on touch down
-  el.addEventListener('touchend', e => { e.preventDefault(); go() });
-  el.addEventListener('click', go);
-  addEventListener('keydown', go, { once: true });
+  // the show starts on its own; the fanfare plays straight away when the browser allows sound,
+  // otherwise as soon as the player touches the screen during the opening
+  if (MUSIC) {
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback' } catch (e) {}
+    try { AC = new (window.AudioContext || window.webkitAudioContext)(); const r = AC.resume(); if (r && r.then) r.then(play, () => {}) } catch (e) {}
+    const unlock = () => {
+      if (!AC || played || !document.getElementById('spl')) return;
+      const r = AC.resume(); try { const sb = AC.createBuffer(1, 1, 22050), ss = AC.createBufferSource(); ss.buffer = sb; ss.connect(AC.destination); ss.start(0) } catch (e) {}
+      if (r && r.then) r.then(play, () => {}); else play();
+    };
+    for (const ev of ['touchend', 'click', 'keydown']) addEventListener(ev, unlock, { capture: true, passive: true });
+  }
+  setTimeout(go, 250);
+  setTimeout(play, 300);
 })();
