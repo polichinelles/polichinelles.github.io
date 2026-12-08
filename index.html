@@ -440,12 +440,13 @@ addEventListener('pageshow', e => { if (e.persisted) location.reload() });
   <div class="nmRow"><label for="setName">✏️ Ton nom de joueur</label><div class="nmIn"><input id="setName" maxlength="16" autocomplete="off" placeholder="Ton prénom"><button id="setNameOk" type="button">Changer</button></div><small id="setNameMsg">Tes prochains scores seront enregistrés sous ce nom.</small></div>
   <div class="row"><span>🎵 Musique<small>Les musiques de fond de tous les jeux (le piano de La Traite reste actif)</small></span><button class="tg" data-k="music" aria-label="Musique" data-silent></button></div>
   <div class="row"><span>🔊 Sons et bruitages<small>Boutons, moteurs, effets…</small></span><button class="tg" data-k="sfx" aria-label="Sons et bruitages" data-silent></button></div>
+  <div class="row"><span>🎄 Ambiance de Noël<small>Neige, guirlande et bonnet (jusqu’au 6 janvier)</small></span><button class="tg" data-k="xmas" aria-label="Ambiance de Noël" data-silent></button></div>
   <div class="row"><span>📳 Vibrations<small id="vibNote"></small></span><button class="tg" data-k="vib" aria-label="Vibrations" data-silent></button></div>
   <button class="ok">OK</button></div></div>
 <script>
 (function () {
   const setP = document.getElementById('setP'), setBtn = document.getElementById('setBtn');
-  let O = { music: true, sfx: true, vib: true }; try { Object.assign(O, JSON.parse(localStorage.getItem('polichinelles_opts')) || {}) } catch (e) {}
+  let O = { music: true, sfx: true, vib: true, xmas: true }; try { Object.assign(O, JSON.parse(localStorage.getItem('polichinelles_opts')) || {}) } catch (e) {}
   const IS_IPHONE = /iPhone|iPod/.test(navigator.userAgent);
   document.getElementById('vibNote').textContent = navigator.vibrate ? 'Petites secousses pendant le jeu' : (IS_IPHONE ? 'iPhone : petits retours haptiques (iOS 17.4 et +)' : 'Non disponible sur cet appareil');
   function render() { setP.querySelectorAll('.tg').forEach(b => b.classList.toggle('on', !!O[b.dataset.k])) }
@@ -486,7 +487,7 @@ addEventListener('pageshow', e => { if (e.persisted) location.reload() });
     window.uiTick && uiTick('on');
     setTimeout(() => location.reload(), 1800);
   };
-  setP.querySelectorAll('.tg').forEach(b => b.onclick = () => { O[b.dataset.k] = !O[b.dataset.k]; try { localStorage.setItem('polichinelles_opts', JSON.stringify(O)) } catch (e) {} render(); window.uiTick && uiTick(O[b.dataset.k] ? 'on' : 'off'); if (b.dataset.k === 'vib' && O.vib && navigator.vibrate) navigator.vibrate(60) });
+  setP.querySelectorAll('.tg').forEach(b => b.onclick = () => { O[b.dataset.k] = !O[b.dataset.k]; try { localStorage.setItem('polichinelles_opts', JSON.stringify(O)) } catch (e) {} render(); window.uiTick && uiTick(O[b.dataset.k] ? 'on' : 'off'); if (b.dataset.k === 'vib' && O.vib && navigator.vibrate) navigator.vibrate(60); if (b.dataset.k === 'xmas') setTimeout(() => location.reload(), 350) });
 })();
 </script>
 <script src="ui.js"></script>

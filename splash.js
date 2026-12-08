@@ -88,6 +88,11 @@
     bar.forEach(([t, c, bn], i) => { const L = i === 3 ? 6 : 2; chord(c, S + t * b, L * b, i === 3 ? .075 : .055); brass(bn - 12, S + t * b, L * b, .1); timp(S + t * b, bn, .7); hits.push(S + t * b) });
     [1, 3].forEach(t => snare(S + t * b, .16));
     crash(S); crash(S + 5 * b, .3);
+    // Christmas: sleigh bells over the fanfare
+    if (window.POLI_XMAS || (new Date().getMonth() === 11)) {
+      const bell = (t, v) => { for (const [f, k] of [[2350, 1], [3480, .6], [5120, .35]]) { const o = AC.createOscillator(), g = AC.createGain(); o.type = 'sine'; o.frequency.value = f * (1 + (Math.random() - .5) * .02); g.gain.setValueAtTime(v * k, T0 + t); g.gain.exponentialRampToValueAtTime(.0008, T0 + t + .35); o.connect(g); bus(g); o.start(T0 + t); o.stop(T0 + t + .4) } };
+      for (let i = 0; i < 14; i++) { const t = S + i * b * .5; bell(t, .05); bell(t + .03, .025) }
+    }
     for (let i = 0; i < 5; i++) timp(S + 5 * b + .5 + i * .07, 43, .22 - i * .03);   // final rumble
     return { AC, hits: hits.map(h => h + .05), end: S + 11 * b };
   }
