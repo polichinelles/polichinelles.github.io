@@ -12,7 +12,7 @@
 #spl.open .mid{transform:scale(1.25);opacity:0;transition:transform .9s ease-in,opacity .7s}
 #spl.open .beam{opacity:0}
 #spl.open .val{transform:translateY(-110%)}
-#spl .val{transition:transform 1.2s .3s ease-in}
+#spl .val{transition:transform .8s .15s ease-in}
 #spl.go .mid{transform:scale(1)}
 #spl .lg{background:#2a0a12;width:44vmin;max-width:230px;height:auto;border-radius:50%;border:4px solid #e6b830;box-shadow:0 0 0 6px rgba(230,184,48,.18),0 10px 40px rgba(0,0,0,.6);display:block;margin:0 auto}
 #spl .lg.bump{animation:splBump .28s ease-out}
@@ -22,7 +22,7 @@
 #spl .tap{margin-top:26px;color:#fff3d0;text-shadow:0 2px 6px #000;font-size:17px;letter-spacing:.08em;animation:splPulse 1.3s ease-in-out infinite}
 #spl.go .tap{visibility:hidden}
 @keyframes splPulse{50%{opacity:.35}}
-#spl .cur{position:absolute;top:0;bottom:0;width:51%;z-index:2;background:repeating-linear-gradient(90deg,#5e0812 0,#9c1424 4vmin,#c42a36 6vmin,#8a1020 9vmin,#5e0812 12vmin);box-shadow:inset 0 -30px 40px rgba(0,0,0,.45);transition:transform 1.5s cubic-bezier(.65,0,.3,1)}
+#spl .cur{position:absolute;top:0;bottom:0;width:51%;z-index:2;background:repeating-linear-gradient(90deg,#5e0812 0,#9c1424 4vmin,#c42a36 6vmin,#8a1020 9vmin,#5e0812 12vmin);box-shadow:inset 0 -30px 40px rgba(0,0,0,.45);transition:transform 1s cubic-bezier(.65,0,.3,1)}
 #spl .cur::after{content:'';position:absolute;left:0;right:0;bottom:0;height:16px;background:repeating-linear-gradient(90deg,#e6b830 0 6px,#a87a14 6px 10px)}
 #spl .cL{left:0;transform-origin:left}#spl .cR{right:0}
 #spl.open .cL{transform:translateX(-102%)}#spl.open .cR{transform:translateX(102%)}
@@ -42,7 +42,11 @@
 
   // ---------- the fanfare: brass, timpani, snare and cymbals, all synthesised ----------
   function fanfare() {
+    // iPhone: media channel, so it is heard even with the silent switch on
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback' } catch (e) {}
     const AC = new (window.AudioContext || window.webkitAudioContext)();
+    if (AC.state !== 'running') { const r = AC.resume(); if (r && r.catch) r.catch(() => {}) }
+    try { const sb = AC.createBuffer(1, 1, 22050), ss = AC.createBufferSource(); ss.buffer = sb; ss.connect(AC.destination); ss.start(0) } catch (e) {}
     const out = AC.createGain(); out.gain.value = .55;
     const comp = AC.createDynamicsCompressor(); out.connect(comp).connect(AC.destination);
     // a short reverb so it sounds like a hall
@@ -50,7 +54,7 @@
     for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.6) }
     rv.buffer = ir; const rg = AC.createGain(); rg.gain.value = .28; rv.connect(rg).connect(out);
     const noise = (() => { const b = AC.createBuffer(1, AC.sampleRate * 2, AC.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; return b })();
-    const T0 = AC.currentTime + .05, F = n => 440 * Math.pow(2, (n - 69) / 12);
+    const T0 = AC.currentTime + .08, F = n => 440 * Math.pow(2, (n - 69) / 12);
     const bus = g => { g.connect(out); g.connect(rv) };
 
     function brass(n, t, d, v = .16) {
@@ -78,22 +82,19 @@
       g.gain.setValueAtTime(v, T0 + t); g.gain.exponentialRampToValueAtTime(.001, T0 + t + 1.8); s.connect(f).connect(g); bus(g); s.start(T0 + t); s.stop(T0 + t + 1.9);
     }
 
-    const b = .2;   // one eighth note
-    // snare roll building up, timpani underneath
-    for (let i = 0; i < 16; i++) snare(i * .04, .05 + i * .012, .06);
-    timp(0, 43, .3); timp(.32, 43, .45);
-    // ta-ta-taaa! (original heroic call in G)
-    const hits = [];
-    const mel = [[0, 67, 1], [1, 67, .5], [1.5, 67, .5], [2, 74, 3], [5, 71, 1], [6, 72, 1], [7, 74, 1], [8, 76, 2], [10, 74, 1], [11, 72, .5], [11.5, 71, .5], [12, 72, 1], [13, 69, 1], [14, 79, 6]];
-    const S = .66;
+    const b = .17;   // one eighth note
+    // short snare roll, then ta-ta-ta-taaa… TAAA! (original heroic call in G)
+    for (let i = 0; i < 9; i++) snare(i * .035, .06 + i * .02, .06);
+    timp(0, 43, .35);
+    const hits = [], S = .34;
+    const mel = [[0, 67, 1], [1, 67, .5], [1.5, 67, .5], [2, 74, 2], [4, 71, 1], [5, 79, 6]];
     mel.forEach(([t, n, d]) => { brass(n, S + t * b, d * b * .95, .15); brass(n - 12, S + t * b, d * b * .95, .07) });
-    // chords and drums on the strong beats
-    const bar = [[0, [55, 59, 62], 43], [2, [55, 59, 62], 43], [5, [52, 55, 59], 40], [8, [48, 52, 55, 60], 36], [12, [50, 54, 57], 38], [14, [43, 55, 59, 62, 67], 43]];
-    bar.forEach(([t, c, bn], i) => { chord(c, S + t * b, (i === 5 ? 6 : 2) * b, i === 5 ? .075 : .055); brass(bn - 12, S + t * b, (i === 5 ? 6 : 2) * b, .1); timp(S + t * b, bn - 0, .7); hits.push(S + t * b) });
-    [1, 3, 4, 6, 7, 9, 10, 11, 13].forEach(t => snare(S + t * b, .16));
-    crash(S); crash(S + 8 * b, .16); crash(S + 14 * b, .3);
-    for (let i = 0; i < 6; i++) timp(S + 14 * b + .6 + i * .07, 43, .25 - i * .03);   // final rumble
-    return { AC, hits: hits.map(h => h + .05), end: S + 20 * b };
+    const bar = [[0, [55, 59, 62], 43], [2, [55, 59, 62], 43], [4, [50, 54, 57], 38], [5, [43, 55, 59, 62, 67], 43]];
+    bar.forEach(([t, c, bn], i) => { const L = i === 3 ? 6 : 2; chord(c, S + t * b, L * b, i === 3 ? .075 : .055); brass(bn - 12, S + t * b, L * b, .1); timp(S + t * b, bn, .7); hits.push(S + t * b) });
+    [1, 3].forEach(t => snare(S + t * b, .16));
+    crash(S); crash(S + 5 * b, .3);
+    for (let i = 0; i < 5; i++) timp(S + 5 * b + .5 + i * .07, 43, .22 - i * .03);   // final rumble
+    return { AC, hits: hits.map(h => h + .05), end: S + 11 * b };
   }
 
   let started = false;
@@ -102,13 +103,15 @@
     try { sessionStorage.setItem('poli_splash', '1') } catch (e) {}
     el.classList.add('go');
     const lg = el.querySelector('.lg');
-    let hits = [0, .66, 1.06, 1.66, 2.26, 3.06, 3.46], end = 4.6;
-    if (MUSIC) { try { const f = fanfare(); hits = f.hits; end = f.end + .6; setTimeout(() => f.AC.close().catch(() => {}), (end + 2.5) * 1000) } catch (e) {} }
+    let hits = [.34, .68, 1.02, 1.19], end = 2.5;
+    if (MUSIC) { try { const f = fanfare(); hits = f.hits; setTimeout(() => f.AC.close().catch(() => {}), 5000) } catch (e) {} }
     hits.forEach(h => setTimeout(() => { lg.classList.remove('bump'); void lg.offsetWidth; lg.classList.add('bump'); if (VIB && navigator.vibrate) navigator.vibrate(30) }, h * 1000));
-    setTimeout(() => el.classList.add('open'), (MUSIC ? 2.1 : .5) * 1000);
-    setTimeout(() => el.classList.add('away'), (MUSIC ? 2.6 : 1) * 1000);
-    setTimeout(() => el.remove(), (MUSIC ? 4 : 2.2) * 1000);
+    setTimeout(() => el.classList.add('open'), (MUSIC ? 1.05 : .3) * 1000);
+    setTimeout(() => el.classList.add('away'), (MUSIC ? 1.4 : .7) * 1000);
+    setTimeout(() => el.remove(), (MUSIC ? 2.2 : 1.5) * 1000);
   }
-  el.addEventListener('pointerdown', go);
-  el.addEventListener('keydown', go);
+  // phones only allow sound when the finger is lifted (touchend / click), not on touch down
+  el.addEventListener('touchend', e => { e.preventDefault(); go() });
+  el.addEventListener('click', go);
+  addEventListener('keydown', go, { once: true });
 })();
