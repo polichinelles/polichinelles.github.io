@@ -136,6 +136,15 @@
   #setP .tg{width:52px;height:30px;border-radius:15px;background:#5a5470;position:relative;flex:none;border:0;cursor:pointer;padding:0}
   #setP .tg::after{content:'';position:absolute;left:3px;top:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:left .2s}
   #setP .tg.on{background:#e6b830}#setP .tg.on::after{left:25px}
+  #setP .nmRow{padding:8px 4px 12px;border-bottom:1px solid rgba(255,255,255,.1)}
+  #setP .nmRow label{display:block;margin-bottom:6px}
+  #setP .nmIn{display:flex;gap:8px}
+  #setP .nmIn input{flex:1;min-width:0;font:600 16px Georgia,serif;padding:8px 10px;border-radius:8px;border:2px solid #5a5470;background:#0f0c22;color:#fff}
+  #setP .nmIn input:focus{outline:none;border-color:#e6b830}
+  #setP .nmIn button{font:700 14px Georgia,serif;padding:8px 12px;border-radius:8px;border:0;background:#e6b830;color:#2a2230;cursor:pointer}
+  #setP .nmIn button:disabled{opacity:.5}
+  #setP #setNameMsg{display:block;color:#c9c2d8;font:400 12px Georgia,serif;margin-top:5px}
+  #setP #setNameMsg.bad{color:#ff9d8a}#setP #setNameMsg.good{color:#9be39b}
   #setP .ok{display:block;margin:14px auto 0;font:700 15px Georgia,serif;padding:10px 26px;border-radius:9px;border:0;background:#e6b830;color:#2a2230;cursor:pointer}
 </style>
 </head>
@@ -427,6 +436,7 @@ addEventListener('pageshow', e => { if (e.persisted) location.reload() });
 </script>
 <button id="setBtn" aria-label="Réglages" title="Réglages" data-silent>⚙️</button>
 <div id="setP" role="dialog" aria-modal="true" aria-label="Réglages"><div class="box"><h2>⚙️ Réglages</h2><div class="sub">Pour tous les jeux du Théâtre</div>
+  <div class="nmRow"><label for="setName">✏️ Ton nom de joueur</label><div class="nmIn"><input id="setName" maxlength="16" autocomplete="off" placeholder="Ton prénom"><button id="setNameOk" type="button">Changer</button></div><small id="setNameMsg">Tes prochains scores seront enregistrés sous ce nom.</small></div>
   <div class="row"><span>🎵 Musique<small>Les musiques de fond de tous les jeux (le piano de La Traite reste actif)</small></span><button class="tg" data-k="music" aria-label="Musique" data-silent></button></div>
   <div class="row"><span>🔊 Sons et bruitages<small>Boutons, moteurs, effets…</small></span><button class="tg" data-k="sfx" aria-label="Sons et bruitages" data-silent></button></div>
   <div class="row"><span>📳 Vibrations<small id="vibNote"></small></span><button class="tg" data-k="vib" aria-label="Vibrations" data-silent></button></div>
@@ -441,6 +451,32 @@ addEventListener('pageshow', e => { if (e.persisted) location.reload() });
   setBtn.onclick = () => { render(); setP.classList.add('on'); window.uiTick && uiTick('btn') };
   setP.querySelector('.ok').onclick = () => { setP.classList.remove('on'); window.uiTick && uiTick('btn') };
   setP.addEventListener('click', e => { if (e.target === setP) setP.classList.remove('on') });
+  // ---------- change the player's name ----------
+  const nmI = document.getElementById('setName'), nmB = document.getElementById('setNameOk'), nmM = document.getElementById('setNameMsg');
+  const NM_HINT = nmM.textContent;
+  const keyOf = n => n.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '_').slice(0, 32) || 'x';
+  const msg = (t, c) => { nmM.textContent = t; nmM.className = c || '' };
+  const curName = () => { try { return localStorage.getItem('polichinelles_name') || '' } catch (e) { return '' } };
+  const fillName = () => { nmI.value = curName(); msg(curName() ? NM_HINT : 'Choisis un nom pour apparaître dans les classements.') };
+  setBtn.addEventListener('click', fillName);
+  nmI.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); nmB.click() } });
+  nmB.onclick = async () => {
+    const n = nmI.value.replace(/[\u0000-\u001f<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 16), old = curName();
+    if (n.length < 2) return msg('Écris au moins 2 lettres.', 'bad');
+    if (n === old) return msg('C’est déjà ton nom 🙂', 'good');
+    if (keyOf(n) !== keyOf(old)) {
+      nmB.disabled = true; msg('Vérification…');
+      try {
+        const r = await fetch(`https://polichinelles-default-rtdb.europe-west1.firebasedatabase.app/looks/${keyOf(n)}.json`);
+        if (r.ok && (await r.json()) !== null) { nmB.disabled = false; return msg('Ce nom est déjà pris par un autre joueur, choisis-en un autre.', 'bad') }
+      } catch (e) {}   // offline: we cannot check, the name is kept anyway
+      nmB.disabled = false;
+    }
+    try { localStorage.setItem('polichinelles_name', n); localStorage.removeItem('polichinelles_look_up') } catch (e) {}
+    msg(old ? `C’est fait ! Tu t’appelles maintenant ${n}. Tes anciens scores restent sous « ${old} ».` : `C’est fait ! Bienvenue ${n} 🎭`, 'good');
+    window.uiTick && uiTick('on');
+    setTimeout(() => location.reload(), 1800);
+  };
   setP.querySelectorAll('.tg').forEach(b => b.onclick = () => { O[b.dataset.k] = !O[b.dataset.k]; try { localStorage.setItem('polichinelles_opts', JSON.stringify(O)) } catch (e) {} render(); window.uiTick && uiTick(O[b.dataset.k] ? 'on' : 'off'); if (b.dataset.k === 'vib' && O.vib && navigator.vibrate) navigator.vibrate(60) });
 })();
 </script>

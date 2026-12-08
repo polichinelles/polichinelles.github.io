@@ -1,6 +1,6 @@
 // Les Polichinelles - service worker
 // Network first (players always get the latest version when online), cache as a fallback (works offline).
-const CACHE = 'polichinelles-v91';
+const CACHE = 'polichinelles-v92';
 const CORE = ['./', 'avatar.html', 'berger.html', 'briques.html', 'course.html', 'defis.html', 'envol.html', 'farandole.html', 'index.html', 'jongleur.html', 'kart.html', 'loge.html', 'marche.html', 'oeufs.html', 'pass.html', 'potager.html', 'pyramide.html', 'roue.html', 'tape.html', 'tir.html', 'tracteur.html', 'traite.html', 'trampo.html', 'traversee.html', 'pass.js', 'ui.js', 'splash.js', 'three.module.min.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-180.png', 'shots/berger.jpg', 'shots/briques.jpg', 'shots/course.jpg', 'shots/envol.jpg', 'shots/farandole.jpg', 'shots/jongleur.jpg', 'shots/legend1.png', 'shots/legend2.png', 'shots/marche.jpg', 'shots/oeufs.jpg', 'shots/potager.jpg', 'shots/pyramide.jpg', 'shots/tape.jpg', 'shots/tir.jpg', 'shots/tracteur.jpg', 'shots/traite.jpg', 'shots/trampo.jpg', 'shots/traversee.jpg'];
 
 self.addEventListener('install', e => {
