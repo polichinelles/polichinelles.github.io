@@ -2482,7 +2482,7 @@ function update() {
     }
     for (const tl of tiles) { if (tl.born > 0) tl.born--; if (tl.pop > 0 && animT === 0) tl.pop-- }
     for (const f of feathers) { f.x += f.vx; f.y += f.vy; f.vy += .08; f.l-- } feathers = feathers.filter(f => f.l > 0);
-    const a = M.max(0, topLv - 4); if (a !== act) setAct(a, false);
+    const a = M.max(0, topLv - 4); if (a !== act) { setAct(a, false); actBanner = 0 }
     score = starPts;
     if (overT && ++overT > 70) gameOver();
   }
@@ -2712,14 +2712,32 @@ function drawGame() {
   // the next goal
   const goal = M.min(topLv + 1, LV.length - 1);
   if (!LAND) { const gy = y0 + bw + 40; X.fillStyle = 'rgba(40,30,20,.55)'; X.beginPath(); X.roundRect(W / 2 - 120, gy - 18, 240, 36, 18); X.fill(); txt(`Prochain : ${LV[goal].k} ${LV[goal].n}`, W / 2, gy + 5, 15, '#fff3c0') }
+  // the whole chain of animals at the bottom: reached ones in colour, the next one glowing
+  {
+    const n = LV.length - 1, two = !LAND, perRow = two ? 8 : 2, sz = LAND ? 22 : 34;
+    const rows = two ? 2 : M.ceil(n / perRow);
+    const bx = LAND ? 26 : W / 2 - (perRow * sz) / 2, by = LAND ? 116 : H - 20 - rows * (sz + 8);
+    X.fillStyle = 'rgba(40,30,20,.5)'; X.beginPath();
+    if (LAND) X.roundRect(bx - 8, by - 8, perRow * sz + 16, rows * sz + 12, 12); else X.roundRect(bx - 10, by - 10, perRow * sz + 20, rows * (sz + 8) + 8, 14);
+    X.fill();
+    for (let i = 1; i <= n; i++) {
+      const k = i - 1, col = k % perRow, row = M.floor(k / perRow);
+      const cx = bx + (col + .5) * sz, cy = by + row * (LAND ? sz : sz + 8) + sz / 2;
+      const got = i <= topLv, next = i === topLv + 1;
+      if (next) { X.save(); X.globalAlpha = .45 + .3 * M.sin(t * .15); circ('#ffe066', cx, cy, sz * .48); X.restore() }
+      X.save(); X.globalAlpha = got ? 1 : next ? .9 : .28; emo(LV[i].k, cx, cy - (LAND ? 0 : 3), sz * (LAND ? .66 : .62)); X.restore();
+      if (!LAND) txt('' + i, cx, cy + sz * .5, 8, got ? '#fff3c0' : 'rgba(255,255,255,.4)', 'center', false);
+      if (col < perRow - 1 && i < n && !LAND) { X.save(); X.globalAlpha = got ? .8 : .3; txt('›', cx + sz / 2, cy, 12, '#fff'); X.restore() }
+    }
+  }
   // the polichinelle cheers when a new animal appears
-  if (!LAND) { const px = 46, py = y0 + bw + 120, j = cheerT ? -M.abs(M.sin(t * .3)) * 10 : 0; X.save(); X.translate(px, py + j); X.scale(.6, .6); drawPoli({ run: cheerT ? t * .25 : 0, idle: !cheerT }); X.restore() }
+  if (!LAND) { const px = 30, py = y0 + bw + 86, j = cheerT ? -M.abs(M.sin(t * .3)) * 10 : 0; X.save(); X.translate(px, py + j); X.scale(.6, .6); drawPoli({ run: cheerT ? t * .25 : 0, idle: !cheerT }); X.restore() }
   if (overT) { X.save(); X.globalAlpha = M.min(.6, overT / 30); X.fillStyle = '#1c1838'; X.beginPath(); X.roundRect(x0 - 12, y0 - 12, bw + 24, bw + 24, 16); X.fill(); X.restore(); txt('Plus de place !', W / 2, y0 + bw / 2, 26, COL.red) }
   X.restore();
 }
 function drawHud() {
   X.save(); X.translate(0, -T);
-  if (LAND) txt(`Meilleur : ${LV[topLv].k} ${LV[topLv].n}`, 90, H - 24, 14, '#fff');
+  if (LAND) txt(`Meilleur : ${LV[topLv].k} ${LV[topLv].n}`, W - 110, H - 24, 14, '#fff');
   X.restore();
 }
 
