@@ -758,6 +758,8 @@ function wakeAudio() {
 }
 // browsers only allow sound after a real gesture: on phones that is when the finger is lifted (touchend / click)
 for (const ev of ['touchend', 'pointerup', 'click', 'keydown']) addEventListener(ev, wakeAudio, { capture: true, passive: true });
+// when the browser allows it (Android after a first visit, computers), the music starts right away without a tap
+try { if (OPTS.music && !AC) { AC = new (window.AudioContext || window.webkitAudioContext)(); const r = AC.resume(); const go = () => { if (AC.state === 'running') startMusic() }; if (r && r.then) r.then(go, () => {}); else go() } } catch (e) {}
 // coming back to the game (after a call, another app…) wakes the audio up again
 document.addEventListener('visibilitychange', () => { if (!document.hidden && AC && AC.state !== 'running') { const r = AC.resume(); if (r && r.catch) r.catch(() => {}) } });
 function menuPress() {

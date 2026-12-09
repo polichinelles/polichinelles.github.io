@@ -17,7 +17,7 @@
       // in a game, share the game's own audio (a second audio channel makes phones cut the music)
       let gameAC; try { gameAC = typeof AC !== 'undefined' ? AC : undefined } catch (e) {}
       if (gameAC !== undefined) { if (!gameAC) return; ac = gameAC }
-      else if (!ac) ac = new (window.AudioContext || window.webkitAudioContext)();
+      else if (!ac) ac = window.__poliAC || (window.__poliAC = new (window.AudioContext || window.webkitAudioContext)());
       if (ac.state === 'suspended') ac.resume();
       if (kind === 'nav') { tone(520, 780, .07, 'triangle', .1); tone(780, 1040, .08, 'triangle', .08, .06) }
       else if (kind === 'on') { tone(600, 900, .08, 'square', .05); tone(900, 1200, .06, 'triangle', .06, .05) }
@@ -243,4 +243,63 @@
   document.body ? start() : document.addEventListener('DOMContentLoaded', start);
   // the opening screen is created before this script runs on the home page: put the hat on it too
   setTimeout(decorate, 50);
+})();
+
+// ---------- background music on the pages that have no game (home, wheel, challenges) ----------
+(function () {
+  try { if (typeof mus !== 'undefined' || typeof startMusic === 'function') return } catch (e) {}
+  if (window.self !== window.top) return;
+  const O = () => { try { return Object.assign({ music: true }, JSON.parse(localStorage.getItem('polichinelles_opts')) || {}) } catch (e) { return { music: true } } };
+  const N = n => { const m = /^([A-G])(#?)(-?\d)$/.exec(n); return 440 * Math.pow(2, ({ C: -9, D: -7, E: -5, F: -4, G: -2, A: 0, B: 2 }[m[1]] + (m[2] ? 1 : 0) + (+m[3] - 4) * 12) / 12) };
+  const xmas = !!window.POLI_XMAS || (() => { const d = new Date(); return d.getMonth() === 11 || (d.getMonth() === 0 && d.getDate() <= 6) })();
+  // Christmas: Jingle Bells (public domain); otherwise a light original theatre tune
+  const MEL = xmas
+    ? 'E5 E5 E5:2 E5 E5 E5:2 E5 G5 C5:1.5 D5:.5 E5:4 F5 F5 F5:1.5 F5:.5 F5 E5 E5 E5:.5 E5:.5 E5 D5 D5 E5 D5:2 G5:2 E5 E5 E5:2 E5 E5 E5:2 E5 G5 C5:1.5 D5:.5 E5:4 F5 F5 F5:1.5 F5:.5 F5 E5 E5 E5:.5 E5:.5 G5 G5 F5 D5 C5:4'
+    : 'C5 E5 G5 E5 F5:2 D5:2 B4 D5 G5 F5 E5:4 C5 E5 G5 C6 B5:2 A5:2 G5 F5 E5 D5 C5:4 E5 G5 A5 G5 F5:2 D5:2 F5 A5 G5 F5 E5:4 C5 D5 E5 F5 G5:2 B4:2 D5 C5 B4 D5 C5:4';
+  const CH = xmas ? ['C3', 'C3', 'C3', 'C3', 'F2', 'C3', 'G2', 'G2', 'C3', 'C3', 'C3', 'C3', 'F2', 'C3', 'G2', 'C3'] : ['C3', 'G2', 'G2', 'C3', 'C3', 'F2', 'G2', 'C3', 'C3', 'G2', 'G2', 'C3', 'F2', 'G2', 'G2', 'C3'];
+  const TR = { C3: ['E4', 'G4'], F2: ['A3', 'C4'], G2: ['B3', 'F4'] };
+  const notes = []; let t = 0; for (const s of MEL.split(' ')) { const [n, d] = s.split(':'); notes.push({ b: t, d: +(d || 1), f: N(n) }); t += +(d || 1) }
+  const LOOP = 64;
+  let ac = null, g = null, next = 0, hb = 0, timer = null, nz = null;
+  function v(f, t0, d, type, vol, cut) {
+    const o = ac.createOscillator(), e = ac.createGain(); o.type = type; o.frequency.value = f;
+    e.gain.setValueAtTime(.0001, t0); e.gain.exponentialRampToValueAtTime(vol, t0 + .02); e.gain.exponentialRampToValueAtTime(.0001, t0 + d);
+    if (cut) { const fl = ac.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.value = cut; o.connect(fl).connect(e) } else o.connect(e);
+    e.connect(g); o.start(t0); o.stop(t0 + d + .05);
+  }
+  function bell(t0, vol) {
+    if (!nz) { nz = ac.createBuffer(1, ac.sampleRate * .3, ac.sampleRate); const d = nz.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 3) }
+    const s = ac.createBufferSource(), f = ac.createBiquadFilter(), e = ac.createGain(); s.buffer = nz; f.type = 'highpass'; f.frequency.value = 6500; e.gain.value = vol; s.connect(f).connect(e).connect(g); s.start(t0); s.stop(t0 + .3);
+  }
+  function tick() {
+    const on = O().music && !document.hidden && !document.getElementById('spl');
+    g.gain.setTargetAtTime(on ? .4 : 0, ac.currentTime, .2);
+    if (!on && g.gain.value < .01) { next = ac.currentTime + .05; return }
+    const spb = 60 / 112, half = spb / 2;
+    while (next < ac.currentTime + .15) {
+      const t0 = Math.max(next, ac.currentTime), b = hb / 2, bar = Math.floor(b / 4) % 16, inBar = b % 4, ch = CH[bar];
+      if (hb % 2 === 0) {
+        if (inBar === 0 || inBar === 2) v(N(ch) * (inBar === 2 ? 1.5 : 1), t0, spb * .8, 'triangle', .22);
+        else for (const n of TR[ch]) v(N(n), t0, spb * .4, 'square', .03, 1500);
+      }
+      if (xmas) bell(t0, hb % 2 === 0 ? .08 : .04);
+      for (const n of notes) if (n.b === b) { v(n.f, t0, spb * n.d * .9, 'square', .05, 2600); v(n.f * 2, t0, spb * n.d * .8, 'triangle', .02) }
+      hb = (hb + 1) % (LOOP * 2); next = t0 + half;
+    }
+  }
+  function begin() {
+    if (timer || !O().music) return;
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback' } catch (e) {}
+    try { if (!ac) ac = window.__poliAC || (window.__poliAC = new (window.AudioContext || window.webkitAudioContext)()) } catch (e) { return }
+    const r = ac.resume();
+    const go = () => { if (timer || ac.state !== 'running') return; g = ac.createGain(); g.gain.value = 0; g.connect(ac.destination); next = ac.currentTime + .1; timer = setInterval(tick, 40) };
+    if (r && r.then) r.then(go, () => {}); else go();
+  }
+  // sound is only allowed after a touch on phones: try at once (allowed after a first visit on Android), then on every touch until it plays
+  const wake = () => { begin(); if (ac && ac.state !== 'running') { const r = ac.resume(); if (r && r.then) r.then(() => begin(), () => {}) } };
+  for (const ev of ['touchend', 'click', 'keydown']) addEventListener(ev, () => { wake(); setTimeout(wake, 60) }, { capture: true, passive: true });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && ac && ac.state !== 'running') ac.resume().catch(() => {}) });
+  addEventListener('storage', e => { if (e.key === 'polichinelles_opts' && O().music) wake() });
+  setTimeout(begin, 2400);   // after the opening fanfare
+  window.poliMenuMusic = wake;
 })();
