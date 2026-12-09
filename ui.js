@@ -14,7 +14,10 @@
     if (o.vib && navigator.vibrate) try { navigator.vibrate(kind === 'nav' ? 12 : 6) } catch (e) {}
     if (!o.sfx) return;
     try {
-      if (!ac) ac = window.AC || new (window.AudioContext || window.webkitAudioContext)();
+      // in a game, share the game's own audio (a second audio channel makes phones cut the music)
+      let gameAC; try { gameAC = typeof AC !== 'undefined' ? AC : undefined } catch (e) {}
+      if (gameAC !== undefined) { if (!gameAC) return; ac = gameAC }
+      else if (!ac) ac = new (window.AudioContext || window.webkitAudioContext)();
       if (ac.state === 'suspended') ac.resume();
       if (kind === 'nav') { tone(520, 780, .07, 'triangle', .1); tone(780, 1040, .08, 'triangle', .08, .06) }
       else if (kind === 'on') { tone(600, 900, .08, 'square', .05); tone(900, 1200, .06, 'triangle', .06, .05) }

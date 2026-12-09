@@ -275,7 +275,7 @@ function musicTick() {
     mus.beat = (b + 1) % LOOP; mus.next = t0 + spb;
   }
 }
-function musicTarget() { return OPTS.music && !paused && !(state === 'over') && document.visibilityState !== 'hidden' ? (state === 'play' ? .55 : .35) : 0 }
+function musicTarget() { return OPTS.music && document.visibilityState !== 'hidden' ? .45 : 0 }   // music on = always playing at the same level, music off = silent
 function startMusic() {
   if (!AC || mus.gain) return;
   mus.gain = AC.createGain(); mus.gain.gain.value = 0; mus.gain.connect(AC.destination);
