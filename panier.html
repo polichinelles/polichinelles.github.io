@@ -714,19 +714,20 @@ const BATTEN = 44;                   // lighting bar the spotlights hang from
 const HANG_GAP = 62;                 // free space under a hanging spotlight
 const P = { y: 0, vy: 0, jumps: 0, hold: false, duck: false, duckK: 0, squash: 0, run: 0, lastStep: 0 };
 // ---- Le Panier : drop the fruits, two of a kind merge into the next one (like the watermelon game) ----
-const FR = [null,
+const FR = [null,   // r = radius of the fruit picture, the collision circle is a bit smaller (FIT)
   { k: '🍒', n: 'Cerise', r: 13, c: '#c8102e' }, { k: '🍓', n: 'Fraise', r: 17, c: '#e8304a' }, { k: '🍇', n: 'Raisin', r: 22, c: '#7a3a9a' },
   { k: '🍊', n: 'Orange', r: 27, c: '#f08a24' }, { k: '🍎', n: 'Pomme', r: 32, c: '#d8302a' }, { k: '🍐', n: 'Poire', r: 37, c: '#c8d040' },
   { k: '🍑', n: 'Pêche', r: 43, c: '#f4a080' }, { k: '🍍', n: 'Ananas', r: 49, c: '#f2c230' }, { k: '🍈', n: 'Melon', r: 56, c: '#a8d070' },
   { k: '🍉', n: 'Pastèque', r: 64, c: '#3a9a3a' }, { k: '🎃', n: 'Citrouille géante', r: 73, c: '#f07a10' }];
-const TOP = FR.length - 1;
-let fruits = [], cur = 1, nxt = 1, aimX = 0, aiming = false, cool = 0, danger = 0, overT = 0, topLv = 1, merges = 0, giants = 0, fid = 0, sparks = [], rings = [];
-function box() { const w = LAND ? M.min(330, W * .46) : W - 30, x0 = W / 2 - w / 2, top = LAND ? 74 : 240, bot = H - (LAND ? 14 : 34); return { x0, x1: x0 + w, top, bot, w } }
+const TOP = FR.length - 1, FIT = 1;
+function R(lv) { return FR[lv].r * (LAND ? .78 : 1) }
+let pX = 0, pDir = 1, pWalk = 0, throwT = 0, fruits = [], cur = 1, nxt = 1, aimX = 0, aiming = false, cool = 0, danger = 0, overT = 0, topLv = 1, merges = 0, giants = 0, fid = 0, sparks = [], rings = [];
+function box() { const w = LAND ? M.min(330, W * .46) : W - 30, x0 = W / 2 - w / 2, top = LAND ? 120 : 280, bot = H - (LAND ? 14 : 34); return { x0, x1: x0 + w, top, bot, w } }
 function rollFruit() { const r = M.random(); return r < .3 ? 1 : r < .55 ? 2 : r < .75 ? 3 : r < .9 ? 4 : 5 }
 function dropFruit() {
   if (cool > 0 || overT || state !== 'play') return;
-  const b = box(), r = FR[cur].r, x = M.max(b.x0 + r + 2, M.min(b.x1 - r - 2, aimX));
-  fruits.push({ id: ++fid, lv: cur, x, y: b.top - 30, vx: 0, vy: 0, r, rot: 0, age: 0, pop: 0 });
+  const b = box(), r = R(cur), x = M.max(b.x0 + r + 2, M.min(b.x1 - r - 2, aimX));
+  fruits.push({ id: ++fid, lv: cur, x, y: b.top - 70 - r, vx: 0, vy: 0, r, rot: 0, age: 0, pop: 0 }); throwT = 14;
   sfx.drop(); buzz(6);
   cur = nxt; nxt = rollFruit(); cool = 32;
 }
@@ -734,14 +735,14 @@ function mergeInto(a, c) {
   a.dead = c.dead = true; merges++;
   const x = (a.x + c.x) / 2, y = (a.y + c.y) / 2;
   for (let i = 0; i < 10; i++) { const g = M.random() * 6.28, s = 1 + M.random() * 3; sparks.push({ x, y, vx: M.cos(g) * s, vy: M.sin(g) * s - 1, l: 26, c: FR[a.lv].c }) }
-  rings.push({ x, y, r: FR[a.lv].r, l: 20 });
+  rings.push({ x, y, r: R(a.lv), l: 20 });
   if (a.lv === TOP) {   // two giant pumpkins: they burst into a huge bonus
     giants++; starPts += 1000; stars += 3; sfx.giant(); shake = 10; flash = 10;
     popup(x, y - T, '🎃 + 🎃 = SUPER RÉCOLTE ! +1000 ★★★', '#ffe066'); return;
   }
   const lv = a.lv + 1, pts = lv * (lv + 1) / 2 * 2;
   starPts += pts; sfx.merge(lv); buzz(12);
-  fruits.push({ id: ++fid, lv, x, y, vx: (a.vx + c.vx) / 2, vy: M.min(a.vy, c.vy) * .5 - 1, r: FR[lv].r, rot: 0, age: 60, pop: 14 });
+  fruits.push({ id: ++fid, lv, x, y, vx: (a.vx + c.vx) / 2, vy: M.min(a.vy, c.vy) * .5 - 1, r: R(lv), rot: 0, age: 60, pop: 14 });
   if (lv > topLv) {
     topLv = lv;
     if (lv >= 6) { stars++; sfx.star(); popup(W / 2, box().top - 70 - T, `${FR[lv].k} ${FR[lv].n} ! ★`, '#ffe066') }
@@ -755,7 +756,7 @@ function physics() {
     // fruit against fruit
     for (let i = 0; i < fruits.length; i++) for (let j = i + 1; j < fruits.length; j++) {
       const a = fruits[i], c = fruits[j]; if (a.dead || c.dead) continue;
-      const dx = c.x - a.x, dy = c.y - a.y, d = M.hypot(dx, dy) || .01, ov = a.r + c.r - d;
+      const dx = c.x - a.x, dy = c.y - a.y, d = M.hypot(dx, dy) || .01, ov = (a.r + c.r) * FIT - d;
       if (ov <= 0) continue;
       if (a.lv === c.lv) { mergeInto(a, c); continue }
       const nx = dx / d, ny = dy / d, ma = a.r * a.r, mc = c.r * c.r, k = ov / (ma + mc);
@@ -766,9 +767,9 @@ function physics() {
     if (fruits.some(f => f.dead)) fruits = fruits.filter(f => !f.dead);
     // the crate walls and floor
     for (const f of fruits) {
-      if (f.x - f.r < b.x0) { f.x = b.x0 + f.r; f.vx = M.abs(f.vx) * .3 }
-      if (f.x + f.r > b.x1) { f.x = b.x1 - f.r; f.vx = -M.abs(f.vx) * .3 }
-      if (f.y + f.r > b.bot) { if (f.vy > 3) sfx.thud(); f.y = b.bot - f.r; f.vy = -M.abs(f.vy) * .15; f.vx *= .9 }
+      if (f.x - f.r * FIT < b.x0) { f.x = b.x0 + f.r * FIT; f.vx = M.abs(f.vx) * .3 }
+      if (f.x + f.r * FIT > b.x1) { f.x = b.x1 - f.r * FIT; f.vx = -M.abs(f.vx) * .3 }
+      if (f.y + f.r * FIT > b.bot) { if (f.vy > 3) sfx.thud(); f.y = b.bot - f.r * FIT; f.vy = -M.abs(f.vy) * .15; f.vx *= .9 }
     }
   }
   for (const f of fruits) { f.vx *= .995; f.vy *= .998; f.rot += f.vx / f.r * .9; f.age++; if (f.pop > 0) f.pop-- }
@@ -783,7 +784,7 @@ function reset() {
   score = 0; stars = 0; dist = 0; speed = 5; nextObs = 260; nextStar = 400; paused = false; resumeT = 0;
   fellIn = null; fallY = 0; playT = 0; power = null; slowK = 1; combo = 0; starPts = 0; bonusPts = 0; nextPow = rnd(1500, 2400); popups = []; setAct(0, true); actBanner = 0;
   obs = []; items = []; parts = []; shake = 0; flash = 0;
-  fruits = []; cur = rollFruit(); nxt = rollFruit(); aimX = W / 2; aiming = false; cool = 20; danger = 0; overT = 0; topLv = 1; merges = 0; giants = 0; fid = 0; sparks = []; rings = [];
+  pX = W / 2; pDir = 1; pWalk = 0; throwT = 0; fruits = []; cur = rollFruit(); nxt = rollFruit(); aimX = W / 2; aiming = false; cool = 20; danger = 0; overT = 0; topLv = 1; merges = 0; giants = 0; fid = 0; sparks = []; rings = [];
 
   Object.assign(P, { y: 0, vy: 0, jumps: 0, hold: false, duck: false, duckK: 0, squash: 0, run: 0, lastStep: 0 });
   duckPointers.clear(); jumpPointers.clear();
@@ -2479,6 +2480,8 @@ function update() {
     if (ambK < 1) { ambK = M.min(1, ambK + 1 / 120); mixAmb() }
     if (actBanner > 0) actBanner = 0;
     if (cool > 0) cool--;
+    if (throwT > 0) throwT--;
+    { const b = box(), r = R(cur) * FIT, tx = M.max(b.x0 + r + 2, M.min(b.x1 - r - 2, aimX)), d = tx - pX; if (M.abs(d) > .5) { pX += M.sign(d) * M.min(M.abs(d), 9); pDir = M.sign(d); pWalk += .35 } }
     if (!overT) physics();
     for (const s of sparks) { s.x += s.vx; s.y += s.vy; s.vy += .12; s.l-- } sparks = sparks.filter(s => s.l > 0);
     for (const r of rings) r.l--; rings = rings.filter(r => r.l > 0);
@@ -2661,10 +2664,8 @@ function emo(k, x, y, size, rot) {
 function fruitDraw(lv, x, y, r, rot, k) {
   const F = FR[lv];
   X.save(); X.translate(x, y); X.scale(k, k);
-  const g = X.createRadialGradient(-r * .35, -r * .35, r * .1, 0, 0, r); g.addColorStop(0, '#fff'); g.addColorStop(.25, F.c); g.addColorStop(1, F.c);
-  X.globalAlpha = .55; X.fillStyle = g; X.beginPath(); X.arc(0, 0, r, 0, 6.29); X.fill(); X.globalAlpha = 1;
-  X.strokeStyle = 'rgba(0,0,0,.18)'; X.lineWidth = 1.5; X.stroke();
-  emo(F.k, 0, 0, r * 1.75, rot);
+  X.save(); X.globalAlpha = .18; X.fillStyle = '#000'; X.beginPath(); X.ellipse(2, r * .55, r * .8, r * .35, 0, 0, 6.29); X.fill(); X.restore();
+  emo(F.k, 0, r * .04, r * 2.15, rot);
   X.restore();
 }
 // ---------- the orchard ----------
@@ -2698,16 +2699,20 @@ function drawGame() {
   for (const f of fruits) fruitDraw(f.lv, f.x, f.y, f.r, f.rot, f.pop ? 1 + M.sin(f.pop / 14 * M.PI) * .16 : 1);
   for (const r of rings) { X.save(); X.globalAlpha = r.l / 20; X.strokeStyle = '#fff'; X.lineWidth = 3; X.beginPath(); X.arc(r.x, r.y, r.r + (20 - r.l) * 2, 0, 6.29); X.stroke(); X.restore() }
   for (const s of sparks) { X.save(); X.globalAlpha = s.l / 26; circ(s.c, s.x, s.y, 3); X.restore() }
-  // the dropper: the polichinelle's hand above the crate, with an aiming line
+  // the polichinelle walks on a plank above the crate, holding the next fruit over his head
+  X.fillStyle = '#b07a3e'; X.fillRect(b.x0 - 14, b.top - 8, b.w + 28, 8); X.fillStyle = '#8a5a2a'; X.fillRect(b.x0 - 14, b.top - 2, b.w + 28, 3);
   if (!overT) {
-    const r = FR[cur].r, ax = M.max(b.x0 + r + 2, M.min(b.x1 - r - 2, aimX)), ay = b.top - 36;
-    X.save(); X.globalAlpha = .45; X.setLineDash([4, 6]); X.strokeStyle = '#fff'; X.lineWidth = 2; X.beginPath(); X.moveTo(ax, ay + r); X.lineTo(ax, b.bot); X.stroke(); X.restore();
-    line('#7a5030', 3, [ax, ay - r - 18, ax, ay - r - 4]); circ('#f2d27a', ax, ay - r - 20, 6);
-    X.save(); X.globalAlpha = cool > 0 ? .5 : 1; fruitDraw(cur, ax, ay, r, 0, 1); X.restore();
+    const r = R(cur), ax = pX, moving = M.abs(aimX - pX) > 2 && aiming;
+    X.save(); X.globalAlpha = .4; X.setLineDash([4, 6]); X.strokeStyle = '#fff'; X.lineWidth = 2; X.beginPath(); X.moveTo(ax, b.top); X.lineTo(ax, b.bot); X.stroke(); X.restore();
+    X.save(); X.translate(ax, b.top - 8); X.scale(.5 * (pDir || 1), .5); drawPoli(moving ? { run: pWalk } : { run: t * .05, idle: true }); X.restore();
+    // arms up holding the fruit (dropped one is already falling)
+    const fy = b.top - 8 - 62 - r;
+    if (cool <= 0 || cool < 12) { line('#f2d27a', 3, [ax - 8, b.top - 46, ax - r * .55, fy + r * .4]); line('#f2d27a', 3, [ax + 8, b.top - 46, ax + r * .55, fy + r * .4]); fruitDraw(cur, ax, fy, r, 0, cool > 0 ? (12 - cool) / 12 : 1) }
+    else if (throwT > 0) { line('#f2d27a', 3, [ax - 8, b.top - 46, ax - 14, b.top - 70]); line('#f2d27a', 3, [ax + 8, b.top - 46, ax + 14, b.top - 70]) }
   }
   // next fruit and the chain
-  if (LAND) { const nx = b.x1 + 70, ny = b.top + 30; X.fillStyle = 'rgba(40,30,20,.5)'; X.beginPath(); X.roundRect(nx - 32, ny - 30, 64, 70, 12); X.fill(); txt('Suivant', nx, ny - 14, 11, '#fff3c0', 'center', false); fruitDraw(nxt, nx, ny + 12, M.min(20, FR[nxt].r), 0, 1) }
-  else { const nx = W - 46, ny = b.top - 62; X.fillStyle = 'rgba(40,30,20,.5)'; X.beginPath(); X.roundRect(nx - 40, ny - 17, 80, 34, 10); X.fill(); txt('Suivant', nx - 12, ny + 4, 11, '#fff3c0', 'center', false); fruitDraw(nxt, nx + 24, ny, M.min(12, FR[nxt].r), 0, 1) }
+  if (LAND) { const nx = b.x1 + 70, ny = b.top + 30; X.fillStyle = 'rgba(40,30,20,.5)'; X.beginPath(); X.roundRect(nx - 32, ny - 30, 64, 70, 12); X.fill(); txt('Suivant', nx, ny - 14, 11, '#fff3c0', 'center', false); fruitDraw(nxt, nx, ny + 12, M.min(20, R(nxt)), 0, 1) }
+  else { const nx = W - 46, ny = b.top - 62; X.fillStyle = 'rgba(40,30,20,.5)'; X.beginPath(); X.roundRect(nx - 40, ny - 17, 80, 34, 10); X.fill(); txt('Suivant', nx - 12, ny + 4, 11, '#fff3c0', 'center', false); fruitDraw(nxt, nx + 24, ny, M.min(12, R(nxt)), 0, 1) }
   const n = TOP, sz = LAND ? 24 : 27, perRow = LAND ? 2 : 11, cx0 = LAND ? b.x0 - 80 : W / 2 - (perRow * sz) / 2, cy0 = LAND ? b.top + 40 : 124;
   X.fillStyle = 'rgba(40,30,20,.45)'; X.beginPath(); if (LAND) X.roundRect(cx0 - 6, cy0 - 6, perRow * sz + 12, M.ceil(n / perRow) * sz + 10, 10); else X.roundRect(cx0 - 6, cy0 - 4, perRow * sz + 12, sz + 8, 10); X.fill();
   for (let i = 1; i <= n; i++) {
