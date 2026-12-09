@@ -716,8 +716,8 @@ const HANG_GAP = 62;                 // free space under a hanging spotlight
 const P = { y: 0, vy: 0, jumps: 0, hold: false, duck: false, duckK: 0, squash: 0, run: 0, lastStep: 0 };
 // ---- La Soupe : slice the vegetables that the farmer throws up, the soup gets thicker ----
 const VEG = [
-  { k: '🥕', c: '#f08a24' }, { k: '🍅', c: '#e8302a' }, { k: '🥬', c: '#6ac04a' }, { k: '🍆', c: '#7a3a9a' }, { k: '🌽', c: '#f2c230' },
-  { k: '🥔', c: '#d8b070' }, { k: '🧅', c: '#e8c0a0' }, { k: '🥒', c: '#4a9a3a' }, { k: '🍎', c: '#d8302a' }, { k: '🍐', c: '#c8d040' }, { k: '🍄', c: '#e8dcc8' }];
+  { k: '🥕', c: '#f08a24' }, { k: '🍅', c: '#e8302a' }, { k: '🌶️', c: '#e8302a' }, { k: '🍆', c: '#7a3a9a' }, { k: '🌽', c: '#f2c230' },
+  { k: '🥔', c: '#d8b070' }, { k: '🍓', c: '#e8304a' }, { k: '🥒', c: '#4a9a3a' }, { k: '🍎', c: '#d8302a' }, { k: '🍐', c: '#c8d040' }, { k: '🍄', c: '#e8dcc8' }];
 let tut = 0, tutT = 0, hogSeen = false, comboT = 0, objs = [], halves = [], drops = [], trail = [], blade = null, lives = 3, spawnT = 0, cutN = 0, stroke = 0, strokePts = 0, overT = 0, soup = 0, hurtT = 0, wave = 0, lostFx = [];
 function lvl() { return M.min(12, playT / 1500) }
 function grav() { return (wave < 6 ? .16 : .2) + lvl() * .006 }
@@ -2711,6 +2711,8 @@ function drawGame() {
     if (o.kind === 'gold') { X.save(); X.globalAlpha = .45 + .25 * M.sin(t * .3); circ('#ffe066', o.x, o.y, o.r + 10); X.restore() }
     if (o.kind === 'hog') { X.save(); X.globalAlpha = .25; circ('#ff3030', o.x, o.y, o.r + 8); X.restore() }
     X.save(); X.globalAlpha = .18; X.fillStyle = '#000'; X.beginPath(); X.ellipse(o.x + 4, o.y + o.r * .9, o.r * .7, 5, 0, 0, 6.29); X.fill(); X.restore();
+    // a soft coloured halo: the vegetable can always be seen, even if a phone draws its picture badly
+    X.save(); X.globalAlpha = .3; circ(o.c, o.x, o.y, o.r * .85); X.restore();
     emo(o.k, o.x, o.y, o.r * 2, o.rot);
   }
   for (const h of halves) {

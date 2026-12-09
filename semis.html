@@ -714,7 +714,7 @@ const BATTEN = 44;                   // lighting bar the spotlights hang from
 const HANG_GAP = 62;                 // free space under a hanging spotlight
 const P = { y: 0, vy: 0, jumps: 0, hold: false, duck: false, duckK: 0, squash: 0, run: 0, lastStep: 0 };
 // ---- Les Semis : a vegetable sudoku, 6×6 at first then 9×9 ----
-const SYM = ['🥕', '🍅', '🥬', '🍆', '🌽', '🥔', '🧅', '🍓', '🎃'];
+const SYM = ['🥕', '🍅', '🍄', '🍆', '🌽', '🥔', '🌶️', '🍓', '🎃'];   // only long-standing emoji, so every phone can show them
 let N = 6, BR = 2, BC = 3, sol = [], grid = [], given = [], sel = null, selSym = 0, errs = 0, gridNo = 0, gridErr = 0, gridT = 0, doneT = 0, overT = 0, wrongFx = null, plantFx = [], glow = [], planted = 0;
 function shuffleA(a) { for (let i = a.length - 1; i > 0; i--) { const j = M.floor(M.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]] } return a }
 function okAt(g, r, c, v) {
