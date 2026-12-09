@@ -2663,16 +2663,26 @@ function emo(k, x, y, size, rot) {
 // ---------- the farmyard ----------
 function drawStage() {
   X.save(); X.translate(0, -T);
-  const g = X.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#78c0f0'); g.addColorStop(.28, '#cde9f8'); g.addColorStop(.29, '#9ad06a'); g.addColorStop(1, '#5a9a3a'); X.fillStyle = g; X.fillRect(0, 0, W, H);
-  const hz = H * .29;
-  for (let i = 0; i < 3; i++) { const cx = ((i * 170 + t * .1 * (1 + i * .3)) % (W + 140)) - 70, cy = 40 + i * 30; X.fillStyle = 'rgba(255,255,255,.9)'; X.beginPath(); X.arc(cx, cy, 12, 0, 6.29); X.arc(cx + 14, cy - 6, 15, 0, 6.29); X.arc(cx + 28, cy, 11, 0, 6.29); X.fill() }
-  X.fillStyle = '#86c060'; X.beginPath(); X.moveTo(0, hz + 4); X.quadraticCurveTo(W * .3, hz - 26, W * .55, hz - 4); X.quadraticCurveTo(W * .8, hz + 12, W, hz - 14); X.lineTo(W, hz + 30); X.lineTo(0, hz + 30); X.fill();
-  // the big red barn and a windmill
-  const bx = W * .76, by = hz + 2; X.fillStyle = '#c83a2e'; X.fillRect(bx - 30, by - 40, 60, 40); poly('#8a2a22', [bx - 36, by - 40, bx, by - 64, bx + 36, by - 40]); X.fillStyle = '#f4f0e8'; X.fillRect(bx - 12, by - 26, 24, 26); line('#c83a2e', 2, [bx - 12, by - 26, bx + 12, by, bx - 12, by, bx + 12, by - 26]);
-  const wx = W * .16, wy = hz - 4; X.fillStyle = '#e8dcc8'; poly('#e8dcc8', [wx - 8, wy, wx - 4, wy - 46, wx + 4, wy - 46, wx + 8, wy]);
-  X.save(); X.translate(wx, wy - 46); X.rotate(t * .02); for (let i = 0; i < 4; i++) { X.rotate(M.PI / 2); X.fillStyle = '#fff'; X.fillRect(-2, 0, 4, 26); X.fillStyle = 'rgba(160,120,80,.5)'; X.fillRect(2, 6, 7, 18) } X.restore(); circ('#8a5a3a', wx, wy - 46, 3);
-  // grass tufts and flowers
-  for (let i = 0; i < 46; i++) { const x = (i * 67.3) % W, y = hz + 36 + (i * 41.7) % (H - hz - 36); if (i % 7 === 0) { circ('#fff', x, y, 2.2); circ('#f2c230', x, y, 1) } else line('#4a8a2a', 1.4, [x - 2, y, x, y - 6, x + 2, y]) }
+  const hz = LAND ? H * .4 : H * .26;
+  const g = X.createLinearGradient(0, 0, 0, hz); g.addColorStop(0, '#58aef0'); g.addColorStop(1, '#d8f0fb'); X.fillStyle = g; X.fillRect(0, 0, W, hz + 40);
+  const sx = W * .14, sy = hz * .34; X.save(); X.globalAlpha = .16; for (let i = 0; i < 12; i++) { const a = i / 12 * 6.28 + t * .002; poly('#fff6c0', [sx, sy, sx + M.cos(a - .08) * 80, sy + M.sin(a - .08) * 80, sx + M.cos(a + .08) * 80, sy + M.sin(a + .08) * 80]) } X.restore();
+  X.save(); X.globalAlpha = .35; circ('#fff3b0', sx, sy, 26); X.restore(); circ('#ffe98a', sx, sy, 16);
+  for (let i = 0; i < 4; i++) { const cx = ((i * 170 + t * .1 * (1 + i * .3)) % (W + 160)) - 80, cy = 28 + i * 20; X.fillStyle = 'rgba(255,255,255,.92)'; X.beginPath(); X.arc(cx, cy, 11, 0, 6.29); X.arc(cx + 13, cy - 6, 15, 0, 6.29); X.arc(cx + 28, cy, 12, 0, 6.29); X.rect(cx, cy, 28, 10); X.fill() }
+  X.fillStyle = '#a6d48a'; X.beginPath(); X.moveTo(0, hz); for (let x = 0; x <= W; x += 20) X.lineTo(x, hz - 12 - M.sin(x * .015 + 1) * 10); X.lineTo(W, hz + 20); X.lineTo(0, hz + 20); X.fill();
+  const mg = X.createLinearGradient(0, hz, 0, H); mg.addColorStop(0, '#94cc6a'); mg.addColorStop(1, '#4e8f34'); X.fillStyle = mg; X.beginPath(); X.moveTo(0, hz + 4); X.quadraticCurveTo(W * .3, hz - 20, W * .55, hz); X.quadraticCurveTo(W * .8, hz + 12, W, hz - 10); X.lineTo(W, H); X.lineTo(0, H); X.fill();
+  // red barn with a silo
+  const bx = W * .78, by = hz + 4, k = LAND ? 1.1 : .9;
+  X.fillStyle = '#b8b0a0'; X.fillRect(bx + 34 * k, by - 62 * k, 20 * k, 62 * k); X.fillStyle = '#9a9284'; X.beginPath(); X.arc(bx + 44 * k, by - 62 * k, 10 * k, M.PI, 0); X.fill();
+  X.fillStyle = '#c8382c'; X.fillRect(bx - 34 * k, by - 42 * k, 68 * k, 42 * k); poly('#8e2420', [bx - 40 * k, by - 42 * k, bx, by - 68 * k, bx + 40 * k, by - 42 * k]);
+  X.fillStyle = '#f4efe6'; X.fillRect(bx - 13 * k, by - 28 * k, 26 * k, 28 * k); line('#c8382c', 2.5, [bx - 13 * k, by - 28 * k, bx + 13 * k, by, bx - 13 * k, by, bx + 13 * k, by - 28 * k]); X.fillStyle = '#f4efe6'; X.fillRect(bx - 6 * k, by - 40 * k, 12 * k, 8 * k);
+  // windmill
+  const wx = W * .2, wy = hz - 2; poly('#efe4d2', [wx - 8, wy, wx - 4, wy - 46, wx + 4, wy - 46, wx + 8, wy]);
+  X.save(); X.translate(wx, wy - 46); X.rotate(t * .02); for (let i = 0; i < 4; i++) { X.rotate(M.PI / 2); X.fillStyle = '#fff'; X.fillRect(-2, 0, 4, 26); X.fillStyle = 'rgba(170,120,70,.55)'; X.fillRect(2, 6, 7, 18) } X.restore(); circ('#8a5a3a', wx, wy - 46, 3);
+  // white fence along the meadow
+  X.strokeStyle = '#f2ead8'; X.lineWidth = 2; for (let x = 6; x < W; x += 22) { X.beginPath(); X.moveTo(x, hz + 16); X.lineTo(x, hz + 2); X.stroke() } X.beginPath(); X.moveTo(0, hz + 6); X.lineTo(W, hz + 6); X.moveTo(0, hz + 12); X.lineTo(W, hz + 12); X.stroke();
+  for (let i = 0; i < 50; i++) { const x = (i * 67.3) % W, y = hz + 30 + (i * 41.7) % (H - hz - 30); if (i % 7 === 0) { circ('#fff', x, y, 2.4); circ('#f2c230', x, y, 1.1) } else if (i % 11 === 0) circ('#ff8ab0', x, y, 2.2); else line('#3e7e28', 1.4, [x - 2, y, x, y - 7, x + 2, y]) }
+  // two hens pecking near the fence
+  for (let i = 0; i < 2; i++) { const hx = ((t * .25 * (i ? -1 : 1) + i * 200) % (W + 60) + W + 60) % (W + 60) - 30, hy = hz + 26 + i * 6, peck = M.sin(t * .2 + i * 2) > .6 ? 3 : 0; X.save(); X.translate(hx, hy + peck); if (i) X.scale(-1, 1); emo('🐓', 0, 0, 18); X.restore() }
   X.restore();
 }
 function drawCrowd() {}
@@ -2681,12 +2691,16 @@ function drawBatten() {}
 function tileDraw(lv, x, y, s, k) {
   const L = LV[M.min(lv, LV.length - 1)], r = s / 2 - 4;
   X.save(); X.translate(x, y); X.scale(k, k);
-  X.fillStyle = 'rgba(0,0,0,.2)'; X.beginPath(); X.roundRect(-r, -r + 3, r * 2, r * 2, 12); X.fill();
-  const g = X.createLinearGradient(0, -r, 0, r); g.addColorStop(0, '#fff'); g.addColorStop(.15, L.c); g.addColorStop(1, L.c); X.fillStyle = g; X.beginPath(); X.roundRect(-r, -r, r * 2, r * 2, 12); X.fill();
-  if (lv >= 12) { X.save(); X.globalAlpha = .35 + .2 * M.sin(t * .1); X.strokeStyle = '#fff6b0'; X.lineWidth = 4; X.beginPath(); X.roundRect(-r, -r, r * 2, r * 2, 12); X.stroke(); X.restore() }
-  X.strokeStyle = 'rgba(90,60,30,.35)'; X.lineWidth = 1.5; X.beginPath(); X.roundRect(-r, -r, r * 2, r * 2, 12); X.stroke();
-  emo(L.k, 0, -r * .12, r * 1.1);
-  txt(L.n, 0, r * .72, M.max(9, r * .26), '#5a3a1a', 'center', false);
+  X.fillStyle = 'rgba(60,35,10,.28)'; X.beginPath(); X.roundRect(-r + 1, -r + 4, r * 2, r * 2, 13); X.fill();
+  const g = X.createLinearGradient(0, -r, 0, r); g.addColorStop(0, '#ffffff'); g.addColorStop(.45, L.c); g.addColorStop(1, L.c); X.fillStyle = g; X.beginPath(); X.roundRect(-r, -r, r * 2, r * 2, 13); X.fill();
+  X.save(); X.globalAlpha = .45; X.fillStyle = '#fff'; X.beginPath(); X.roundRect(-r + 4, -r + 3, r * 2 - 8, r * .5, 9); X.fill(); X.restore();
+  if (lv >= 10) { X.save(); X.globalAlpha = .4 + .25 * M.sin(t * .1); X.strokeStyle = '#fff3a0'; X.lineWidth = 4; X.beginPath(); X.roundRect(-r, -r, r * 2, r * 2, 13); X.stroke(); X.restore(); for (let i = 0; i < 3; i++) { const a = t * .05 + i * 2.1; star(M.cos(a) * r * .8, M.sin(a) * r * .8, 3, a, '#fff6b0') } }
+  X.strokeStyle = 'rgba(110,70,30,.4)'; X.lineWidth = 1.5; X.beginPath(); X.roundRect(-r, -r, r * 2, r * 2, 13); X.stroke();
+  X.save(); X.globalAlpha = .22; X.fillStyle = '#000'; X.beginPath(); X.ellipse(0, r * .28, r * .45, r * .1, 0, 0, 6.29); X.fill(); X.restore();
+  emo(L.k, 0, -r * .14, r * 1.15);
+  const fs = M.max(9, r * .25), tw = M.min(r * 1.8, L.n.length * fs * .55 + 12);
+  X.fillStyle = 'rgba(90,55,25,.82)'; X.beginPath(); X.roundRect(-tw / 2, r * .56, tw, fs + 6, (fs + 6) / 2); X.fill();
+  txt(L.n, 0, r * .56 + fs + 1, fs, '#fff6e0', 'center', false);
   X.restore();
 }
 function drawGame() {

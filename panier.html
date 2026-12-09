@@ -714,33 +714,49 @@ const BATTEN = 44;                   // lighting bar the spotlights hang from
 const HANG_GAP = 62;                 // free space under a hanging spotlight
 const P = { y: 0, vy: 0, jumps: 0, hold: false, duck: false, duckK: 0, squash: 0, run: 0, lastStep: 0 };
 // ---- Le Panier : drop the fruits, two of a kind merge into the next one (like the watermelon game) ----
-const FR = [null,   // r = radius of the fruit picture, the collision circle is a bit smaller (FIT)
+const FR = [null,
   { k: '🍒', n: 'Cerise', r: 13, c: '#c8102e' }, { k: '🍓', n: 'Fraise', r: 17, c: '#e8304a' }, { k: '🍇', n: 'Raisin', r: 22, c: '#7a3a9a' },
   { k: '🍊', n: 'Orange', r: 27, c: '#f08a24' }, { k: '🍎', n: 'Pomme', r: 32, c: '#d8302a' }, { k: '🍐', n: 'Poire', r: 37, c: '#c8d040' },
   { k: '🍑', n: 'Pêche', r: 43, c: '#f4a080' }, { k: '🍍', n: 'Ananas', r: 49, c: '#f2c230' }, { k: '🍈', n: 'Melon', r: 56, c: '#a8d070' },
   { k: '🍉', n: 'Pastèque', r: 64, c: '#3a9a3a' }, { k: '🎃', n: 'Citrouille géante', r: 73, c: '#f07a10' }];
 const TOP = FR.length - 1, FIT = 1;
-function R(lv) { return FR[lv].r * (LAND ? .78 : 1) }
+// same size ladder as the original watermelon game (radii 24…192 for a 640-wide box), scaled to our crate
+const BASE_R = [0, 24, 32, 40, 56, 64, 72, 84, 96, 128, 160, 192];
+function R(lv) { return BASE_R[lv] * box().w / 640 }
+// every phone draws its emoji a little differently: measure the real fruit picture once, so the hit circle is exactly the fruit
+const EMO_FIT = {};
+function emoFit(k) {
+  if (EMO_FIT[k]) return EMO_FIT[k];
+  let fit = { s: 1.15, ox: 0, oy: 0 };
+  try {
+    const c = document.createElement('canvas'); c.width = c.height = 160; const x = c.getContext('2d');
+    x.font = '100px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#000'; x.fillText(k, 80, 85);
+    const d = x.getImageData(0, 0, 160, 160).data; let x0 = 160, y0 = 160, x1 = -1, y1 = -1;
+    for (let y = 0; y < 160; y++) for (let i = 0; i < 160; i++) if (d[(y * 160 + i) * 4 + 3] > 140) { if (i < x0) x0 = i; if (i > x1) x1 = i; if (y < y0) y0 = y; if (y > y1) y1 = y }
+    if (x1 > x0 && y1 > y0) { const half = (M.max(x1 - x0, y1 - y0) + 1) / 2; fit = { s: 100 / half, ox: 80 - (x0 + x1 + 1) / 2, oy: 85 - (y0 + y1 + 1) / 2 } }
+  } catch (e) {}
+  return EMO_FIT[k] = fit;
+}
 let pX = 0, pDir = 1, pWalk = 0, throwT = 0, fruits = [], cur = 1, nxt = 1, aimX = 0, aiming = false, cool = 0, danger = 0, overT = 0, topLv = 1, merges = 0, giants = 0, fid = 0, sparks = [], rings = [];
-function box() { const w = LAND ? M.min(330, W * .46) : W - 30, x0 = W / 2 - w / 2, top = LAND ? 120 : 280, bot = H - (LAND ? 14 : 34); return { x0, x1: x0 + w, top, bot, w } }
-function rollFruit() { const r = M.random(); return r < .3 ? 1 : r < .55 ? 2 : r < .75 ? 3 : r < .9 ? 4 : 5 }
+function box() { const top = LAND ? 96 : 280, bot = H - (LAND ? 12 : 34), w = LAND ? M.min(W * .46, (bot - top) * 1.15) : W - 30, x0 = W / 2 - w / 2; return { x0, x1: x0 + w, top, bot, w } }
+function rollFruit() { return 1 + M.floor(M.random() * 5) }
 function dropFruit() {
   if (cool > 0 || overT || state !== 'play') return;
   const b = box(), r = R(cur), x = M.max(b.x0 + r + 2, M.min(b.x1 - r - 2, aimX));
   fruits.push({ id: ++fid, lv: cur, x, y: b.top - 70 - r, vx: 0, vy: 0, r, rot: 0, age: 0, pop: 0 }); throwT = 14;
   sfx.drop(); buzz(6);
-  cur = nxt; nxt = rollFruit(); cool = 32;
+  cur = nxt; nxt = rollFruit(); cool = 30;
 }
 function mergeInto(a, c) {
   a.dead = c.dead = true; merges++;
   const x = (a.x + c.x) / 2, y = (a.y + c.y) / 2;
-  for (let i = 0; i < 10; i++) { const g = M.random() * 6.28, s = 1 + M.random() * 3; sparks.push({ x, y, vx: M.cos(g) * s, vy: M.sin(g) * s - 1, l: 26, c: FR[a.lv].c }) }
+  for (let i = 0; i < 16; i++) { const g = M.random() * 6.28, s = 1 + M.random() * 4; sparks.push({ x, y, vx: M.cos(g) * s, vy: M.sin(g) * s - 1.5, l: 30, c: i % 4 ? FR[a.lv].c : '#fff6c0', sz: 2 + M.random() * 3 }) }
   rings.push({ x, y, r: R(a.lv), l: 20 });
   if (a.lv === TOP) {   // two giant pumpkins: they burst into a huge bonus
-    giants++; starPts += 1000; stars += 3; sfx.giant(); shake = 10; flash = 10;
-    popup(x, y - T, '🎃 + 🎃 = SUPER RÉCOLTE ! +1000 ★★★', '#ffe066'); return;
+    giants++; starPts += 66; stars += 3; sfx.giant(); shake = 10; flash = 10;
+    popup(x, y - T, '🎃 + 🎃 = SUPER RÉCOLTE ! +66 ★★★', '#ffe066'); return;
   }
-  const lv = a.lv + 1, pts = lv * (lv + 1) / 2 * 2;
+  const lv = a.lv + 1, pts = (lv - 1) * lv / 2;
   starPts += pts; sfx.merge(lv); buzz(12);
   fruits.push({ id: ++fid, lv, x, y, vx: (a.vx + c.vx) / 2, vy: M.min(a.vy, c.vy) * .5 - 1, r: R(lv), rot: 0, age: 60, pop: 14 });
   if (lv > topLv) {
@@ -2488,7 +2504,7 @@ function update() {
     // over the red line for too long = the basket overflows
     const b = box(), high = fruits.some(f => f.age > 70 && f.y - f.r < b.top && M.abs(f.vy) < 1.5);
     if (high && !overT) { danger++; if (danger % 30 === 1) sfx.warn() } else danger = M.max(0, danger - 2);
-    if (danger > 150 && !overT) { overT = 1; shake = 8; buzz([80, 50, 120]) }
+    if (danger > 70 && !overT) { overT = 1; shake = 8; buzz([80, 50, 120]) }
     const a = M.max(0, topLv - 5); if (a !== act) { setAct(a, false); actBanner = 0 }
     score = starPts;
     if (overT && ++overT > 80) gameOver();
@@ -2665,18 +2681,32 @@ function fruitDraw(lv, x, y, r, rot, k) {
   const F = FR[lv];
   X.save(); X.translate(x, y); X.scale(k, k);
   X.save(); X.globalAlpha = .18; X.fillStyle = '#000'; X.beginPath(); X.ellipse(2, r * .55, r * .8, r * .35, 0, 0, 6.29); X.fill(); X.restore();
-  emo(F.k, 0, r * .04, r * 2.15, rot);
+  const ft = emoFit(F.k), fs = r * ft.s; X.save(); X.rotate(rot); X.font = `${fs}px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif`; X.textAlign = 'center'; X.textBaseline = 'middle'; X.fillStyle = '#000'; X.fillText(F.k, ft.ox * fs / 100, ft.oy * fs / 100); X.restore();
   X.restore();
 }
 // ---------- the orchard ----------
+function tree(tx, gy, ts, sway) {
+  X.fillStyle = '#6a4424'; X.beginPath(); X.moveTo(tx - 6 * ts, gy); X.quadraticCurveTo(tx - 3 * ts, gy - 20 * ts, tx - 2 * ts, gy - 36 * ts); X.lineTo(tx + 3 * ts, gy - 36 * ts); X.quadraticCurveTo(tx + 3 * ts, gy - 20 * ts, tx + 6 * ts, gy); X.fill();
+  const cx = tx + sway, cy = gy - 52 * ts;
+  for (const [dx, dy, rr, c] of [[0, 4, 30, '#2e7a28'], [-18, 10, 20, '#2e7a28'], [18, 10, 20, '#2e7a28'], [0, 0, 26, '#3f9a34'], [-14, 4, 16, '#4aac3c'], [12, -6, 14, '#58b848']]) { X.fillStyle = c; X.beginPath(); X.arc(cx + dx * ts, cy + dy * ts, rr * ts, 0, 6.29); X.fill() }
+  for (let i = 0; i < 7; i++) { const a = i * 2.4, fx = cx + M.cos(a) * 18 * ts, fy = cy + 4 * ts + M.sin(a * 1.3) * 14 * ts; circ('#d8282a', fx, fy, 3.4 * ts); circ('#ff8a7a', fx - ts, fy - ts, 1.1 * ts) }
+}
 function drawStage() {
   X.save(); X.translate(0, -T);
-  const g = X.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#9ad4f4'); g.addColorStop(.3, '#e4f4fa'); g.addColorStop(.31, '#9ad06a'); g.addColorStop(1, '#5a9a3a'); X.fillStyle = g; X.fillRect(0, 0, W, H);
-  const hz = H * .31;
-  X.fillStyle = '#86c060'; X.beginPath(); X.moveTo(0, hz + 4); X.quadraticCurveTo(W * .3, hz - 24, W * .55, hz - 4); X.quadraticCurveTo(W * .8, hz + 12, W, hz - 12); X.lineTo(W, hz + 30); X.lineTo(0, hz + 30); X.fill();
-  // apple trees
-  for (const [tx, ts] of [[W * .1, 1], [W * .9, .9], [W * .5, .7]]) { X.fillStyle = '#7a5030'; X.fillRect(tx - 4 * ts, hz - 30 * ts, 8 * ts, 32 * ts); X.fillStyle = '#3a8a2e'; X.beginPath(); X.arc(tx, hz - 44 * ts, 24 * ts, 0, 6.29); X.arc(tx - 16 * ts, hz - 34 * ts, 16 * ts, 0, 6.29); X.arc(tx + 16 * ts, hz - 34 * ts, 16 * ts, 0, 6.29); X.fill(); for (let i = 0; i < 6; i++) circ('#e83a2a', tx + M.cos(i * 2.1) * 16 * ts, hz - 42 * ts + M.sin(i * 1.7) * 12 * ts, 3 * ts) }
-  for (let i = 0; i < 40; i++) { const x = (i * 67.3) % W, y = hz + 36 + (i * 41.7) % (H - hz - 36); if (i % 7 === 0) { circ('#fff', x, y, 2.2); circ('#f2c230', x, y, 1) } else line('#4a8a2a', 1.4, [x - 2, y, x, y - 6, x + 2, y]) }
+  const hz = LAND ? H * .42 : H * .3;
+  const g = X.createLinearGradient(0, 0, 0, hz); g.addColorStop(0, '#5ab0ee'); g.addColorStop(1, '#d6eefa'); X.fillStyle = g; X.fillRect(0, 0, W, hz + 40);
+  // sun with soft rays
+  const sx = W * .82, sy = hz * .32; X.save(); X.globalAlpha = .18; for (let i = 0; i < 12; i++) { const a = i / 12 * 6.28 + t * .002; poly('#fff6c0', [sx, sy, sx + M.cos(a - .08) * 90, sy + M.sin(a - .08) * 90, sx + M.cos(a + .08) * 90, sy + M.sin(a + .08) * 90]) } X.restore();
+  X.save(); X.globalAlpha = .35; circ('#fff3b0', sx, sy, 30); X.restore(); circ('#ffe98a', sx, sy, 19);
+  for (let i = 0; i < 4; i++) { const cx = ((i * 160 + t * .12 * (1 + i * .25)) % (W + 160)) - 80, cy = 30 + i * 22; X.fillStyle = 'rgba(255,255,255,.92)'; X.beginPath(); X.arc(cx, cy, 11, 0, 6.29); X.arc(cx + 13, cy - 6, 15, 0, 6.29); X.arc(cx + 28, cy, 12, 0, 6.29); X.rect(cx, cy, 28, 10); X.fill() }
+  // far hills, near hills, meadow
+  X.fillStyle = '#a6d48a'; X.beginPath(); X.moveTo(0, hz); for (let x = 0; x <= W; x += 20) X.lineTo(x, hz - 14 - M.sin(x * .013) * 12); X.lineTo(W, hz + 20); X.lineTo(0, hz + 20); X.fill();
+  const mg = X.createLinearGradient(0, hz, 0, H); mg.addColorStop(0, '#8cc865'); mg.addColorStop(1, '#4e8f34'); X.fillStyle = mg; X.beginPath(); X.moveTo(0, hz + 6); X.quadraticCurveTo(W * .3, hz - 16, W * .55, hz + 2); X.quadraticCurveTo(W * .8, hz + 14, W, hz - 6); X.lineTo(W, H); X.lineTo(0, H); X.fill();
+  // orchard rows and a little fence
+  const sway = M.sin(t * .02) * 1.5;
+  for (const [tx, ts] of [[W * .08, .9], [W * .3, .55], [W * .7, .6], [W * .93, .95]]) tree(tx, hz + 8 * ts, ts, sway * ts);
+  X.strokeStyle = '#e8d8b8'; X.lineWidth = 2; for (let x = 6; x < W; x += 22) { X.beginPath(); X.moveTo(x, hz + 16); X.lineTo(x, hz + 2); X.stroke() } X.beginPath(); X.moveTo(0, hz + 6); X.lineTo(W, hz + 6); X.moveTo(0, hz + 12); X.lineTo(W, hz + 12); X.stroke();
+  for (let i = 0; i < 50; i++) { const x = (i * 67.3) % W, y = hz + 30 + (i * 41.7) % (H - hz - 30); if (i % 7 === 0) { circ('#fff', x, y, 2.4); circ('#f2c230', x, y, 1.1) } else if (i % 11 === 0) { circ('#ff8ab0', x, y, 2.2) } else line('#3e7e28', 1.4, [x - 2, y, x, y - 7, x + 2, y]) }
   X.restore();
 }
 function drawCrowd() {}
@@ -2685,12 +2715,12 @@ function drawBatten() {}
 function drawGame() {
   X.save(); X.translate(0, -T);
   const b = box();
-  // the wooden crate
-  X.fillStyle = 'rgba(0,0,0,.22)'; X.fillRect(b.x0 - 6, b.top + 6, b.w + 20, b.bot - b.top + 14);
-  X.fillStyle = 'rgba(255,240,200,.28)'; X.fillRect(b.x0, b.top, b.w, b.bot - b.top);
-  for (let y = b.top + 20; y < b.bot; y += 36) { X.fillStyle = 'rgba(160,110,50,.18)'; X.fillRect(b.x0, y, b.w, 14) }
-  X.fillStyle = '#9a6a34'; X.fillRect(b.x0 - 10, b.top - 6, 10, b.bot - b.top + 16); X.fillRect(b.x1, b.top - 6, 10, b.bot - b.top + 16); X.fillRect(b.x0 - 10, b.bot, b.w + 20, 12);
-  X.fillStyle = '#7a4e22'; for (const x of [b.x0 - 10, b.x1]) for (let y = b.top + 10; y < b.bot; y += 46) X.fillRect(x + 2, y, 6, 4);
+  // the wooden crate: dark inside, slatted back, thick posts and a front rim
+  X.fillStyle = 'rgba(0,0,0,.25)'; X.beginPath(); X.ellipse(W / 2, b.bot + 12, b.w * .62, 14, 0, 0, 6.29); X.fill();
+  const ig = X.createLinearGradient(0, b.top, 0, b.bot); ig.addColorStop(0, 'rgba(120,80,40,.55)'); ig.addColorStop(1, 'rgba(70,40,15,.75)'); X.fillStyle = ig; X.fillRect(b.x0, b.top, b.w, b.bot - b.top);
+  for (let y = b.top + 6, k = 0; y < b.bot - 6; y += 34, k++) { const pg = X.createLinearGradient(0, y, 0, y + 26); pg.addColorStop(0, 'rgba(214,160,92,.55)'); pg.addColorStop(1, 'rgba(160,108,52,.55)'); X.fillStyle = pg; X.fillRect(b.x0 + 2, y, b.w - 4, 26); X.strokeStyle = 'rgba(90,55,20,.25)'; X.lineWidth = 1; for (let q = 0; q < 3; q++) { X.beginPath(); X.moveTo(b.x0 + 10 + q * 37 + k * 13, y + 8 + q * 5); X.quadraticCurveTo(b.x0 + 60 + q * 41 + k * 9, y + 4 + q * 6, b.x0 + 110 + q * 47, y + 10 + q * 4); X.stroke() } }
+  for (const x of [b.x0 - 12, b.x1]) { const wg = X.createLinearGradient(x, 0, x + 12, 0); wg.addColorStop(0, '#c88d4c'); wg.addColorStop(1, '#8a5a28'); X.fillStyle = wg; X.fillRect(x, b.top - 10, 12, b.bot - b.top + 22); X.fillStyle = '#5a3a1a'; for (let y = b.top + 14; y < b.bot; y += 34) { circ('#5a3a1a', x + 6, y, 2); circ('#c8a070', x + 5.4, y - .6, .8) } }
+  const fg = X.createLinearGradient(0, b.bot, 0, b.bot + 14); fg.addColorStop(0, '#c88d4c'); fg.addColorStop(1, '#7a4e22'); X.fillStyle = fg; X.fillRect(b.x0 - 12, b.bot, b.w + 24, 14);
   // the red line
   const dk = danger > 0 ? .5 + .5 * M.sin(t * .4) : .35;
   X.save(); X.setLineDash([8, 6]); X.strokeStyle = `rgba(230,40,40,${dk})`; X.lineWidth = 2.5; X.beginPath(); X.moveTo(b.x0, b.top); X.lineTo(b.x1, b.top); X.stroke(); X.restore();
@@ -2698,7 +2728,7 @@ function drawGame() {
   // the fruits
   for (const f of fruits) fruitDraw(f.lv, f.x, f.y, f.r, f.rot, f.pop ? 1 + M.sin(f.pop / 14 * M.PI) * .16 : 1);
   for (const r of rings) { X.save(); X.globalAlpha = r.l / 20; X.strokeStyle = '#fff'; X.lineWidth = 3; X.beginPath(); X.arc(r.x, r.y, r.r + (20 - r.l) * 2, 0, 6.29); X.stroke(); X.restore() }
-  for (const s of sparks) { X.save(); X.globalAlpha = s.l / 26; circ(s.c, s.x, s.y, 3); X.restore() }
+  for (const s of sparks) { X.save(); X.globalAlpha = M.min(1, s.l / 20); circ(s.c, s.x, s.y, s.sz || 3); X.restore() }
   // the polichinelle walks on a plank above the crate, holding the next fruit over his head
   X.fillStyle = '#b07a3e'; X.fillRect(b.x0 - 14, b.top - 8, b.w + 28, 8); X.fillStyle = '#8a5a2a'; X.fillRect(b.x0 - 14, b.top - 2, b.w + 28, 3);
   if (!overT) {
