@@ -718,11 +718,11 @@ const P = { y: 0, vy: 0, jumps: 0, hold: false, duck: false, duckK: 0, squash: 0
 const VEG = [
   { k: '🥕', c: '#f08a24' }, { k: '🍅', c: '#e8302a' }, { k: '🥬', c: '#6ac04a' }, { k: '🍆', c: '#7a3a9a' }, { k: '🌽', c: '#f2c230' },
   { k: '🥔', c: '#d8b070' }, { k: '🧅', c: '#e8c0a0' }, { k: '🥒', c: '#4a9a3a' }, { k: '🍎', c: '#d8302a' }, { k: '🍐', c: '#c8d040' }, { k: '🍄', c: '#e8dcc8' }];
-let objs = [], halves = [], drops = [], trail = [], blade = null, lives = 3, spawnT = 0, cutN = 0, stroke = 0, strokePts = 0, overT = 0, soup = 0, hurtT = 0, wave = 0, lostFx = [];
+let comboT = 0, objs = [], halves = [], drops = [], trail = [], blade = null, lives = 3, spawnT = 0, cutN = 0, stroke = 0, strokePts = 0, overT = 0, soup = 0, hurtT = 0, wave = 0, lostFx = [];
 function lvl() { return M.min(12, playT / 1500) }
 function grav() { return .2 + lvl() * .006 }
 function throwOne(kind, delay) {
-  const g = grav(), x = W * (.15 + M.random() * .7), top = H * (.12 + M.random() * .3), vy = -M.sqrt(2 * g * (H + 30 - top));
+  const g = grav(), x = W * (.15 + M.random() * .7), top = H * (.2 + M.random() * (LAND ? .25 : .28)), vy = -M.sqrt(2 * g * (H + 30 - top));
   const tx = W * (.2 + M.random() * .6), flight = -2 * vy / g, vx = (tx - x) / flight;
   const v = kind === 'veg' ? VEG[M.floor(M.random() * VEG.length)] : null;
   objs.push({ x, y: H + 30 + (delay || 0) * 0, vx, vy, r: 26, rot: M.random() * 6, vr: (M.random() - .5) * .12, kind, k: v ? v.k : kind === 'hog' ? '🦔' : '🎃', c: v ? v.c : kind === 'hog' ? '#8a6a4a' : '#ffb020', wait: delay || 0 });
@@ -755,7 +755,7 @@ function cut(o, ang) {
 }
 function endStroke() {
   if (stroke >= 3) {
-    const bonus = stroke * 15; starPts += bonus; combo = stroke; sfx.combo(stroke); shake = 3 + stroke;
+    const bonus = stroke * 15; starPts += bonus; combo = stroke; comboT = 90; sfx.combo(stroke); shake = 3 + stroke;
     popup(blade ? blade.x : W / 2, (blade ? blade.y : H / 2) - 30 - T, `Combo ×${stroke} ! +${bonus}`, '#7dff8a');
     if (stroke > PROF.stats.maxCombo) { PROF.stats.maxCombo = stroke; checkUnlocks() }
   }
@@ -771,7 +771,7 @@ function reset() {
   score = 0; stars = 0; dist = 0; speed = 5; nextObs = 260; nextStar = 400; paused = false; resumeT = 0;
   fellIn = null; fallY = 0; playT = 0; power = null; slowK = 1; combo = 0; starPts = 0; bonusPts = 0; nextPow = rnd(1500, 2400); popups = []; setAct(0, true); actBanner = 0;
   obs = []; items = []; parts = []; shake = 0; flash = 0;
-  objs = []; halves = []; drops = []; trail = []; blade = null; lives = 3; spawnT = 50; cutN = 0; stroke = 0; strokePts = 0; overT = 0; soup = 0; hurtT = 0; wave = 0; lostFx = [];
+  comboT = 0; combo = 0; objs = []; halves = []; drops = []; trail = []; blade = null; lives = 3; spawnT = 50; cutN = 0; stroke = 0; strokePts = 0; overT = 0; soup = 0; hurtT = 0; wave = 0; lostFx = [];
 
   Object.assign(P, { y: 0, vy: 0, jumps: 0, hold: false, duck: false, duckK: 0, squash: 0, run: 0, lastStep: 0 });
   duckPointers.clear(); jumpPointers.clear();
@@ -2467,6 +2467,7 @@ function update() {
     if (ambK < 1) { ambK = M.min(1, ambK + 1 / 120); mixAmb() }
     if (actBanner > 0) actBanner--;
     if (hurtT > 0) hurtT--;
+    if (comboT > 0 && --comboT === 0) combo = 0;
     const g = grav();
     if (!overT && --spawnT <= 0) spawnWave();
     for (const o of objs) {
@@ -2686,7 +2687,7 @@ function drawStage() {
   // rows of the vegetable garden
   for (let r = 0; r < 5; r++) { const y = hz + 30 + r * (H - hz - 40) / 5; X.fillStyle = 'rgba(110,70,30,.35)'; X.beginPath(); X.ellipse(W / 2, y, W * .6, 7, 0, 0, 6.29); X.fill(); for (let i = 0; i < 9; i++) { const x = (i + .5 + (r % 2) * .5) * W / 9; line('#3a8a2a', 2, [x - 4, y - 2, x, y - 10, x + 4, y - 2]) } }
   // the soup pot on the fire, it fills up as you slice
-  const px = W / 2, py = H - 48, pw = 74;
+  const px = W / 2, py = H - (LAND ? 30 : 48), pw = LAND ? 56 : 74;
   for (let i = 0; i < 3; i++) { const k = ((t * .9 + i * 17) % 50) / 50; X.save(); X.globalAlpha = .7; X.fillStyle = ['#ff8a24', '#ffd040', '#ff5a24'][i]; X.beginPath(); X.moveTo(px - 30 + i * 22, py + 34); X.quadraticCurveTo(px - 24 + i * 22, py + 10 - k * 8, px - 18 + i * 22, py + 34); X.fill(); X.restore() }
   X.fillStyle = '#2a2a30'; X.beginPath(); X.ellipse(px, py, pw, 30, 0, 0, M.PI); X.fill(); X.fillRect(px - pw, py - 4, pw * 2, 8);
   const sg = X.createLinearGradient(0, py - 10, 0, py + 10); sg.addColorStop(0, '#f0a040'); sg.addColorStop(1, '#c86a20'); X.fillStyle = sg; X.beginPath(); X.ellipse(px, py - 2, pw - 6, 9 + soup * 4, 0, 0, 6.29); X.fill();
@@ -2729,8 +2730,8 @@ function drawGame() {
 function drawHud() {
   X.save(); X.translate(0, -T);
   // three soup bowls = three lives
-  for (let i = 0; i < 3; i++) { const x = W - 26 - i * 30, y = LAND ? 96 : 128; X.save(); X.globalAlpha = i < lives ? 1 : .25; emo('🥣', x, y, 24); X.restore(); if (i >= lives) line('#ff4a3a', 3, [x - 9, y - 9, x + 9, y + 9]) }
-  if (LAND) txt(`${cutN} légumes`, 70, H - 24, 14, '#fff');
+  for (let i = 0; i < 3; i++) { const x = W - 26 - i * 30, y = LAND ? H - 28 : 128; X.save(); X.globalAlpha = i < lives ? 1 : .25; emo('🥣', x, y, 24); X.restore(); if (i >= lives) line('#ff4a3a', 3, [x - 9, y - 9, x + 9, y + 9]) }
+  if (LAND) txt(`${cutN} légumes`, 70, H - 20, 14, '#fff');
   X.restore();
 }
 

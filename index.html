@@ -201,6 +201,7 @@ const GAMES = [
   { id: 'berger', name: 'Le Berger', href: 'berger.html', best: 'polichinelles_best_berger', fresh: true, shot: true, desc: 'Guide ton chien pour faire rentrer tout le troupeau dans l’enclos, malgré la rivière et les loups !', emoji: '🐑', bg: ['#5aa04a', '#2e6a34'] },
   { id: 'marche', name: 'Le Marché', href: 'marche.html', best: 'polichinelles_best_marche', fresh: true, shot: true, desc: 'Range les caisses de légumes sur la palette : une ligne pleine part sur la charrette !', emoji: '🥕', bg: ['#5aa8e8', '#5a9a3a'] },
   { id: 'potager', name: 'Le Potager', href: 'potager.html', best: 'polichinelles_best_potager', fresh: true, shot: true, desc: 'Aligne 3 légumes ou plus pour réussir ta récolte, avec l’arrosoir, l’épouvantail… et le lapin !', emoji: '🥕', bg: ['#7ab85a', '#8a5a2a'] },
+  { id: 'elevage', name: 'L’Élevage', href: 'elevage.html', best: 'polichinelles_best_elevage', fresh: true, shot: true, desc: 'Fais glisser les animaux : deux pareils grandissent, de l’œuf jusqu’à la ferme royale !', emoji: '🐣', bg: ['#78c0f0', '#5a9a3a'] },
 ];
 const ls = k => { try { return localStorage.getItem(k) } catch (e) { return null } };
 try { const prof = JSON.parse(ls('polichinelles_loge')); document.getElementById('wallet').textContent = prof && prof.wallet || 0 } catch (e) {}
@@ -272,7 +273,7 @@ function drawArt(cv, kind) {
 
 // ---------- general leaderboard: ranking points from every game ----------
 const FB = { apiKey: 'AIzaSyDgY5fK99pmytouCmoJ1_BdCZpAnzogYHM', projectId: 'polichinelles' };
-const BOARDS = [['scores', '🏃'], ['scores_envol', '🎈'], ['scores_trampo', '🤸'], ['scores_tir', '🎯'], ['scores_tape', '🔨'], ['scores_pyramide', '🏛️'], ['scores_jongleur', '🤹'], ['scores_briques', '🧱'], ['scores_farandole', '💃'], ['scores_traversee', '🚦'], ['scores_tracteur', '🚜'], ['scores_oeufs', '🥚'], ['scores_traite', '🐄'], ['scores_berger', '🐑'], ['scores_marche', '🥕'], ['scores_potager', '🥬']];
+const BOARDS = [['scores', '🏃'], ['scores_envol', '🎈'], ['scores_trampo', '🤸'], ['scores_tir', '🎯'], ['scores_tape', '🔨'], ['scores_pyramide', '🏛️'], ['scores_jongleur', '🤹'], ['scores_briques', '🧱'], ['scores_farandole', '💃'], ['scores_traversee', '🚦'], ['scores_tracteur', '🚜'], ['scores_oeufs', '🥚'], ['scores_traite', '🐄'], ['scores_berger', '🐑'], ['scores_marche', '🥕'], ['scores_potager', '🥬'], ['scores_elevage', '🐣']];
 const RTDB = 'https://polichinelles-default-rtdb.europe-west1.firebasedatabase.app';
 async function topOf(coll) {
   const key = coll === 'scores' ? 'course' : coll.slice(7);
