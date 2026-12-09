@@ -1,3 +1,24 @@
+// ---------- players removed from the rankings: their scores are hidden everywhere (games, home, general ranking) ----------
+const POLI_BAN = ['simono'];
+(function () {
+  const norm = n => String(n || '').trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '_');
+  const banned = (k, e) => POLI_BAN.includes(norm(k)) || POLI_BAN.includes(norm(e && e.name));
+  const f0 = window.fetch && window.fetch.bind(window); if (!f0) return;
+  window.fetch = function (u, o) {
+    const url = String((u && u.url) || u), get = !o || !o.method || o.method === 'GET';
+    if (!get || !/firebasedatabase\.app\/lb\//.test(url)) return f0(u, o);
+    return f0(u, o).then(r => {
+      if (!r.ok) return r;
+      return r.clone().json().then(d => {
+        if (!d || typeof d !== 'object') return r;
+        let ch = false;
+        if (Array.isArray(d)) { const n = d.filter(e => !banned(e && e.name, e)); ch = n.length !== d.length; d = n }
+        else for (const k of Object.keys(d)) if (banned(k, d[k])) { delete d[k]; ch = true }
+        return ch ? new Response(JSON.stringify(d), { status: 200, headers: { 'Content-Type': 'application/json' } }) : r;
+      }).catch(() => r);
+    });
+  };
+})();
 // ===== Les Polichinelles : player level, daily challenges and the season pass (saved on the phone) =====
 const PASS_KEY = 'polichinelles_pass', PASS_MAX = 100, TIER_XP = 300;
 const PASS_GAMES = { course: 'La Course', envol: 'L’Envol', trampo: 'Le Trampoline', tir: 'Le Tir Forain', tape: 'Tape-Polichinelle', pyramide: 'La Pyramide', jongleur: 'Le Jongleur', briques: 'Le Casse-Décor', farandole: 'La Farandole', traversee: 'La Traversée', tracteur: 'Le Tracteur', oeufs: 'Le Poulailler', traite: 'La Traite', berger: 'Le Berger', marche: 'Le Marché', potager: 'Le Potager' };
