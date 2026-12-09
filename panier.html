@@ -719,31 +719,53 @@ const FR = [null,
   { k: '🍊', n: 'Orange', r: 27, c: '#f08a24' }, { k: '🍎', n: 'Pomme', r: 32, c: '#d8302a' }, { k: '🍐', n: 'Poire', r: 37, c: '#c8d040' },
   { k: '🍑', n: 'Pêche', r: 43, c: '#f4a080' }, { k: '🍍', n: 'Ananas', r: 49, c: '#f2c230' }, { k: '🍈', n: 'Melon', r: 56, c: '#a8d070' },
   { k: '🍉', n: 'Pastèque', r: 64, c: '#3a9a3a' }, { k: '🎃', n: 'Citrouille géante', r: 73, c: '#f07a10' }];
-const TOP = FR.length - 1, FIT = 1;
+const TOP = FR.length - 1, FIT = 1;   // FIT kept for the aiming limits
 // same size ladder as the original watermelon game (radii 24…192 for a 640-wide box), scaled to our crate
 const BASE_R = [0, 24, 32, 40, 56, 64, 72, 84, 96, 128, 160, 192];
 function R(lv) { return BASE_R[lv] * box().w / 640 }
-// every phone draws its emoji a little differently: measure the real fruit picture once, so the hit circle is exactly the fruit
-const EMO_FIT = {};
-function emoFit(k) {
-  if (EMO_FIT[k]) return EMO_FIT[k];
-  let fit = { s: 1.15, ox: 0, oy: 0 };
+// ---- the hit shape follows the fruit picture: each fruit is a rigid body made of a few circles
+// traced from the real emoji drawn by this phone (so a pear is narrow at the top, a pineapple tall, etc.)
+const SHAPES = {};
+function fruitShape(k) {
+  if (SHAPES[k]) return SHAPES[k];
+  let sh = { circles: [[0, 0, 1]], fs: 2.3, ox: 0, oy: 0, ext: 1 };
   try {
-    const c = document.createElement('canvas'); c.width = c.height = 160; const x = c.getContext('2d');
-    x.font = '100px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#000'; x.fillText(k, 80, 85);
-    const d = x.getImageData(0, 0, 160, 160).data; let x0 = 160, y0 = 160, x1 = -1, y1 = -1;
-    for (let y = 0; y < 160; y++) for (let i = 0; i < 160; i++) if (d[(y * 160 + i) * 4 + 3] > 140) { if (i < x0) x0 = i; if (i > x1) x1 = i; if (y < y0) y0 = y; if (y > y1) y1 = y }
-    if (x1 > x0 && y1 > y0) { const half = (M.max(x1 - x0, y1 - y0) + 1) / 2; fit = { s: 100 / half, ox: 80 - (x0 + x1 + 1) / 2, oy: 85 - (y0 + y1 + 1) / 2 } }
+    const N = 64, c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d');
+    x.font = '80px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#000'; x.fillText(k, 64, 68);
+    const d = x.getImageData(0, 0, 128, 128).data, inside = new Uint8Array(N * N);
+    let n = 0, sx = 0, sy = 0;
+    for (let y = 0; y < N; y++) for (let i = 0; i < N; i++) { let a = 0; for (const [u, v] of [[0, 0], [1, 0], [0, 1], [1, 1]]) a += d[((y * 2 + v) * 128 + i * 2 + u) * 4 + 3]; if (a > 4 * 110) { inside[y * N + i] = 1; n++; sx += i; sy += y } }
+    if (n > 60) {
+      const cx = sx / n, cy = sy / n, req = M.sqrt(n / M.PI), pts = [], edge = [];
+      for (let y = 0; y < N; y++) for (let i = 0; i < N; i++) if (inside[y * N + i]) { pts.push([i, y]); if (!inside[y * N + i - 1] || !inside[y * N + i + 1] || !inside[(y - 1) * N + i] || !inside[(y + 1) * N + i]) edge.push([i, y]) }
+      const dist = pts.map(([i, y]) => { let m = 1e9; for (const [u, v] of edge) { const q = (u - i) * (u - i) + (v - y) * (v - y); if (q < m) m = q } return M.sqrt(m) + .7 });
+      const cov = new Uint8Array(pts.length), circles = []; let covered = 0;
+      for (let it = 0; it < 7; it++) {
+        let best = -1, bd = 0; for (let q = 0; q < pts.length; q++) if (!cov[q] && dist[q] > bd) { bd = dist[q]; best = q }
+        if (best < 0 || bd < req * .2) break;
+        const [bx, by] = pts[best]; circles.push([(bx + .5 - cx) / req, (by + .5 - cy) / req, bd / req]);
+        for (let q = 0; q < pts.length; q++) if (!cov[q] && M.hypot(pts[q][0] - bx, pts[q][1] - by) <= bd + .5) { cov[q] = 1; covered++ }
+        if (covered > pts.length * .93) break;
+      }
+      if (circles.length) {
+        let ext = 0; for (const [a, b2, r] of circles) ext = M.max(ext, M.hypot(a, b2) + r);
+        sh = { circles, fs: 80 / (req * 2), ox: (64 - (cx + .5) * 2) / (req * 2), oy: (68 - (cy + .5) * 2) / (req * 2), ext };
+      }
+    }
   } catch (e) {}
-  return EMO_FIT[k] = fit;
+  return SHAPES[k] = sh;
 }
 let pX = 0, pDir = 1, pWalk = 0, throwT = 0, fruits = [], cur = 1, nxt = 1, aimX = 0, aiming = false, cool = 0, danger = 0, overT = 0, topLv = 1, merges = 0, giants = 0, fid = 0, sparks = [], rings = [];
 function box() { const top = LAND ? 96 : 280, bot = H - (LAND ? 12 : 34), w = LAND ? M.min(W * .46, (bot - top) * 1.15) : W - 30, x0 = W / 2 - w / 2; return { x0, x1: x0 + w, top, bot, w } }
 function rollFruit() { return 1 + M.floor(M.random() * 5) }
+function body(lv, x, y) {
+  const r = R(lv), sh = fruitShape(FR[lv].k);
+  return { id: ++fid, lv, x, y, vx: 0, vy: 0, a: 0, w: 0, r, sh, m: r * r, I: r * r * r * r * .45, age: 0, pop: 0 };
+}
 function dropFruit() {
   if (cool > 0 || overT || state !== 'play') return;
   const b = box(), r = R(cur), x = M.max(b.x0 + r + 2, M.min(b.x1 - r - 2, aimX));
-  fruits.push({ id: ++fid, lv: cur, x, y: b.top - 70 - r, vx: 0, vy: 0, r, rot: 0, age: 0, pop: 0 }); throwT = 14;
+  fruits.push(body(cur, x, b.top - 70 - r)); throwT = 14;
   sfx.drop(); buzz(6);
   cur = nxt; nxt = rollFruit(); cool = 30;
 }
@@ -758,37 +780,62 @@ function mergeInto(a, c) {
   }
   const lv = a.lv + 1, pts = (lv - 1) * lv / 2;
   starPts += pts; sfx.merge(lv); buzz(12);
-  fruits.push({ id: ++fid, lv, x, y, vx: (a.vx + c.vx) / 2, vy: M.min(a.vy, c.vy) * .5 - 1, r: R(lv), rot: 0, age: 60, pop: 14 });
+  const nb = body(lv, x, y); nb.vx = (a.vx + c.vx) / 2; nb.vy = M.min(a.vy, c.vy) * .5 - 1; nb.age = 60; nb.pop = 14; fruits.push(nb);
   if (lv > topLv) {
     topLv = lv;
     if (lv >= 6) { stars++; sfx.star(); popup(W / 2, box().top - 70 - T, `${FR[lv].k} ${FR[lv].n} ! ★`, '#ffe066') }
     if (lv === TOP) { stars += 2; shake = 8; popup(W / 2, box().top - 96 - T, 'LA CITROUILLE GÉANTE !', '#ffb020') }
   }
 }
+// world circles of a body
+function wc(f) { const c = M.cos(f.a), sn = M.sin(f.a); return f.sh.circles.map(([u, v, r]) => [f.x + (u * c - v * sn) * f.r, f.y + (u * sn + v * c) * f.r, r * f.r]) }
+// one contact: impulse along the normal (n goes from A to B), with friction so fruits roll and settle
+function contact(A, B, px, py, nx, ny, pen) {
+  const iA = 1 / A.m, iB = B ? 1 / B.m : 0, jA = 1 / A.I, jB = B ? 1 / B.I : 0;
+  const corr = M.max(0, pen - .15) * .7 / (iA + iB);
+  A.x -= nx * corr * iA; A.y -= ny * corr * iA; if (B) { B.x += nx * corr * iB; B.y += ny * corr * iB }
+  const rax = px - A.x, ray = py - A.y, rbx = B ? px - B.x : 0, rby = B ? py - B.y : 0;
+  const vax = A.vx - A.w * ray, vay = A.vy + A.w * rax, vbx = B ? B.vx - B.w * rby : 0, vby = B ? B.vy + B.w * rbx : 0;
+  const rvx = vbx - vax, rvy = vby - vay, vn = rvx * nx + rvy * ny;
+  if (vn >= 0) return;
+  const ran = rax * ny - ray * nx, rbn = rbx * ny - rby * nx;
+  const j = -(1.15) * vn / (iA + iB + ran * ran * jA + rbn * rbn * jB);
+  A.vx -= nx * j * iA; A.vy -= ny * j * iA; A.w -= ran * j * jA;
+  if (B) { B.vx += nx * j * iB; B.vy += ny * j * iB; B.w += rbn * j * jB }
+  // friction
+  let tx = rvx - vn * nx, ty = rvy - vn * ny; const tl = M.hypot(tx, ty); if (tl < 1e-4) return; tx /= tl; ty /= tl;
+  const vt = rvx * tx + rvy * ty, rat = rax * ty - ray * tx, rbt = rbx * ty - rby * tx;
+  let jt = -vt / (iA + iB + rat * rat * jA + rbt * rbt * jB); jt = M.max(-j * .35, M.min(j * .35, jt));
+  A.vx -= tx * jt * iA; A.vy -= ty * jt * iA; A.w -= rat * jt * jA;
+  if (B) { B.vx += tx * jt * iB; B.vy += ty * jt * iB; B.w += rbt * jt * jB }
+}
 function physics() {
-  const b = box(), g = .32;
-  for (let step = 0; step < 3; step++) {
-    for (const f of fruits) { f.vy += g / 3; f.x += f.vx / 3; f.y += f.vy / 3 }
-    // fruit against fruit
-    for (let i = 0; i < fruits.length; i++) for (let j = i + 1; j < fruits.length; j++) {
-      const a = fruits[i], c = fruits[j]; if (a.dead || c.dead) continue;
-      const dx = c.x - a.x, dy = c.y - a.y, d = M.hypot(dx, dy) || .01, ov = (a.r + c.r) * FIT - d;
-      if (ov <= 0) continue;
-      if (a.lv === c.lv) { mergeInto(a, c); continue }
-      const nx = dx / d, ny = dy / d, ma = a.r * a.r, mc = c.r * c.r, k = ov / (ma + mc);
-      a.x -= nx * k * mc; a.y -= ny * k * mc; c.x += nx * k * ma; c.y += ny * k * ma;
-      const rv = (c.vx - a.vx) * nx + (c.vy - a.vy) * ny;
-      if (rv < 0) { const imp = -(1.15) * rv / (1 / ma + 1 / mc); a.vx -= imp / ma * nx; a.vy -= imp / ma * ny; c.vx += imp / mc * nx; c.vy += imp / mc * ny }
-    }
-    if (fruits.some(f => f.dead)) fruits = fruits.filter(f => !f.dead);
-    // the crate walls and floor
-    for (const f of fruits) {
-      if (f.x - f.r * FIT < b.x0) { f.x = b.x0 + f.r * FIT; f.vx = M.abs(f.vx) * .3 }
-      if (f.x + f.r * FIT > b.x1) { f.x = b.x1 - f.r * FIT; f.vx = -M.abs(f.vx) * .3 }
-      if (f.y + f.r * FIT > b.bot) { if (f.vy > 3) sfx.thud(); f.y = b.bot - f.r * FIT; f.vy = -M.abs(f.vy) * .15; f.vx *= .9 }
+  const b = box(), g = .32, SUB = 4;
+  for (let step = 0; step < SUB; step++) {
+    for (const f of fruits) { f.vy += g / SUB; f.x += f.vx / SUB; f.y += f.vy / SUB; f.a += f.w / SUB }
+    for (let pass = 0; pass < 2; pass++) {
+      const W_ = fruits.map(wc);
+      // fruit against fruit: the deepest touching pair of circles
+      const nW = W_.length;   // fruits born from a merge during this pass wait for the next one
+      for (let i = 0; i < nW; i++) for (let j = i + 1; j < nW; j++) {
+        const A = fruits[i], B = fruits[j]; if (A.dead || B.dead) continue;
+        if (M.hypot(B.x - A.x, B.y - A.y) > (A.sh.ext * A.r + B.sh.ext * B.r)) continue;
+        let best = null;
+        for (const [ax, ay, ar] of W_[i]) for (const [bx, by, br] of W_[j]) { const dx = bx - ax, dy = by - ay, dd = M.hypot(dx, dy) || .01, pen = ar + br - dd; if (pen > 0 && (!best || pen > best[4])) best = [dx / dd, dy / dd, ax + dx / dd * ar, ay + dy / dd * ar, pen] }
+        if (!best) continue;
+        if (A.lv === B.lv) { mergeInto(A, B); continue }
+        contact(A, B, best[2], best[3], best[0], best[1], best[4]);
+      }
+      if (fruits.some(f => f.dead)) fruits = fruits.filter(f => !f.dead);
+      // the crate walls and floor
+      for (const f of fruits) for (const [cx, cy, cr] of wc(f)) {
+        if (cx - cr < b.x0) contact(f, null, cx - cr, cy, -1, 0, b.x0 - (cx - cr));
+        if (cx + cr > b.x1) contact(f, null, cx + cr, cy, 1, 0, cx + cr - b.x1);
+        if (cy + cr > b.bot) { if (f.vy > 3) sfx.thud(); contact(f, null, cx, cy + cr, 0, 1, cy + cr - b.bot) }
+      }
     }
   }
-  for (const f of fruits) { f.vx *= .995; f.vy *= .998; f.rot += f.vx / f.r * .9; f.age++; if (f.pop > 0) f.pop-- }
+  for (const f of fruits) { f.vx *= .996; f.vy *= .998; f.w *= .97; f.age++; if (f.pop > 0) f.pop-- }
 }
 
 let obs = [], items = [], parts = [];
@@ -2502,7 +2549,7 @@ function update() {
     for (const s of sparks) { s.x += s.vx; s.y += s.vy; s.vy += .12; s.l-- } sparks = sparks.filter(s => s.l > 0);
     for (const r of rings) r.l--; rings = rings.filter(r => r.l > 0);
     // over the red line for too long = the basket overflows
-    const b = box(), high = fruits.some(f => f.age > 70 && f.y - f.r < b.top && M.abs(f.vy) < 1.5);
+    const b = box(), high = fruits.some(f => f.age > 70 && M.abs(f.vy) < 1.5 && wc(f).some(([, cy, cr]) => cy - cr < b.top));
     if (high && !overT) { danger++; if (danger % 30 === 1) sfx.warn() } else danger = M.max(0, danger - 2);
     if (danger > 70 && !overT) { overT = 1; shake = 8; buzz([80, 50, 120]) }
     const a = M.max(0, topLv - 5); if (a !== act) { setAct(a, false); actBanner = 0 }
@@ -2678,10 +2725,12 @@ function emo(k, x, y, size, rot) {
   X.restore();
 }
 function fruitDraw(lv, x, y, r, rot, k) {
-  const F = FR[lv];
+  const F = FR[lv], sh = fruitShape(F.k);
   X.save(); X.translate(x, y); X.scale(k, k);
-  X.save(); X.globalAlpha = .18; X.fillStyle = '#000'; X.beginPath(); X.ellipse(2, r * .55, r * .8, r * .35, 0, 0, 6.29); X.fill(); X.restore();
-  const ft = emoFit(F.k), fs = r * ft.s; X.save(); X.rotate(rot); X.font = `${fs}px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif`; X.textAlign = 'center'; X.textBaseline = 'middle'; X.fillStyle = '#000'; X.fillText(F.k, ft.ox * fs / 100, ft.oy * fs / 100); X.restore();
+  X.save(); X.globalAlpha = .16; X.fillStyle = '#000'; X.beginPath(); X.ellipse(2, r * .6, r * .75, r * .3, 0, 0, 6.29); X.fill(); X.restore();
+  X.rotate(rot);
+  const fs = r * sh.fs; X.font = `${fs}px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif`; X.textAlign = 'center'; X.textBaseline = 'middle'; X.fillStyle = '#000'; X.fillText(F.k, sh.ox * r, sh.oy * r);
+  if (window.__showHit) { X.strokeStyle = 'rgba(0,0,255,.8)'; X.lineWidth = 1.5; for (const [u, v, cr] of sh.circles) { X.beginPath(); X.arc(u * r, v * r, cr * r, 0, 6.29); X.stroke() } }
   X.restore();
 }
 // ---------- the orchard ----------
@@ -2726,7 +2775,7 @@ function drawGame() {
   X.save(); X.setLineDash([8, 6]); X.strokeStyle = `rgba(230,40,40,${dk})`; X.lineWidth = 2.5; X.beginPath(); X.moveTo(b.x0, b.top); X.lineTo(b.x1, b.top); X.stroke(); X.restore();
   if (danger > 30) txt('Attention, ça déborde !', W / 2, b.top + 20, 14, '#ff4a3a');
   // the fruits
-  for (const f of fruits) fruitDraw(f.lv, f.x, f.y, f.r, f.rot, f.pop ? 1 + M.sin(f.pop / 14 * M.PI) * .16 : 1);
+  for (const f of fruits) fruitDraw(f.lv, f.x, f.y, f.r, f.a, f.pop ? 1 + M.sin(f.pop / 14 * M.PI) * .16 : 1);
   for (const r of rings) { X.save(); X.globalAlpha = r.l / 20; X.strokeStyle = '#fff'; X.lineWidth = 3; X.beginPath(); X.arc(r.x, r.y, r.r + (20 - r.l) * 2, 0, 6.29); X.stroke(); X.restore() }
   for (const s of sparks) { X.save(); X.globalAlpha = M.min(1, s.l / 20); circ(s.c, s.x, s.y, s.sz || 3); X.restore() }
   // the polichinelle walks on a plank above the crate, holding the next fruit over his head
