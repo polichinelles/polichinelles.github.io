@@ -2476,9 +2476,10 @@ function update() {
     for (const o of objs) {
       if (o.wait > 0) { o.wait--; continue }
       if (o.tut) continue;
+      if (o.y < H - 30 && o.y > 20 && o.x > 10 && o.x < W - 10) o.seen = (o.seen || 0) + 1;
       if (o.kind === 'hog' && !hogSeen && o.y < H * .8) { hogSeen = true; o.warn = 1 }
       o.x += o.vx; o.y += o.vy; o.vy += g; o.rot += o.vr;
-      if (o.vy > 0 && o.y > H + 40) { o.dead = true; if (o.kind === 'veg' && !overT) { sfx.plop(); loseLife(o.x, 'drop'); popup(M.max(60, M.min(W - 60, o.x)), H - 150 - T, 'Raté ! −1 bol', '#ff8a7a') } }
+      if (o.vy > 0 && o.y > H + 40) { o.dead = true; if (o.kind === 'veg' && !overT && (o.seen || 0) >= 30) { sfx.plop(); loseLife(o.x, 'drop'); popup(M.max(60, M.min(W - 60, o.x)), H - 150 - T, 'Raté ! −1 bol', '#ff8a7a') } }
     }
     objs = objs.filter(o => !o.dead);
     for (const h of halves) { h.x += h.vx; h.y += h.vy; h.vy += g; h.rot += h.vr; h.l-- } halves = halves.filter(h => h.l > 0 && h.y < H + 60);
@@ -2486,7 +2487,7 @@ function update() {
     for (const p of trail) p.l--; trail = trail.filter(p => p.l > 0);
     for (const f of lostFx) f.l--; lostFx = lostFx.filter(f => f.l > 0);
     soup = M.max(0, soup - .0004);
-    const a = M.floor(starPts / 600); if (a !== act) setAct(a, false);
+    const a = M.floor(starPts / 600); if (a !== act) { setAct(a, false); actBanner = 0 }
     score = starPts;
     if (overT && ++overT > 60) gameOver();
   }
@@ -2757,6 +2758,7 @@ function drawHud() {
   if (!LAND) txt('Bols', W - 124, 133, 12, '#fff', 'center', false);
   for (let i = 0; i < 3; i++) { const x = W - 26 - i * 30, y = LAND ? H - 28 : 128; X.save(); X.globalAlpha = i < lives ? 1 : .25; emo('🥣', x, y, 24); X.restore(); if (i >= lives) line('#ff4a3a', 3, [x - 9, y - 9, x + 9, y + 9]) }
   if (LAND) txt(`${cutN} légumes`, 70, H - 20, 14, '#fff');
+  txt('version test 4', LAND ? W - 70 : 52, LAND ? 22 : H - 10, 10, 'rgba(255,255,255,.6)', 'center', false);
   X.restore();
 }
 
