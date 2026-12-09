@@ -718,9 +718,9 @@ const P = { y: 0, vy: 0, jumps: 0, hold: false, duck: false, duckK: 0, squash: 0
 const VEG = [
   { k: '🥕', c: '#f08a24' }, { k: '🍅', c: '#e8302a' }, { k: '🥬', c: '#6ac04a' }, { k: '🍆', c: '#7a3a9a' }, { k: '🌽', c: '#f2c230' },
   { k: '🥔', c: '#d8b070' }, { k: '🧅', c: '#e8c0a0' }, { k: '🥒', c: '#4a9a3a' }, { k: '🍎', c: '#d8302a' }, { k: '🍐', c: '#c8d040' }, { k: '🍄', c: '#e8dcc8' }];
-let comboT = 0, objs = [], halves = [], drops = [], trail = [], blade = null, lives = 3, spawnT = 0, cutN = 0, stroke = 0, strokePts = 0, overT = 0, soup = 0, hurtT = 0, wave = 0, lostFx = [];
+let tut = 0, tutT = 0, hogSeen = false, comboT = 0, objs = [], halves = [], drops = [], trail = [], blade = null, lives = 3, spawnT = 0, cutN = 0, stroke = 0, strokePts = 0, overT = 0, soup = 0, hurtT = 0, wave = 0, lostFx = [];
 function lvl() { return M.min(12, playT / 1500) }
-function grav() { return .2 + lvl() * .006 }
+function grav() { return (wave < 6 ? .16 : .2) + lvl() * .006 }
 function throwOne(kind, delay) {
   const g = grav(), x = W * (.15 + M.random() * .7), top = H * (.2 + M.random() * (LAND ? .25 : .28)), vy = -M.sqrt(2 * g * (H + 30 - top));
   const tx = W * (.2 + M.random() * .6), flight = -2 * vy / g, vx = (tx - x) / flight;
@@ -729,10 +729,10 @@ function throwOne(kind, delay) {
 }
 function spawnWave() {
   wave++;
-  const L = lvl(), n = M.min(6, 1 + M.floor(M.random() * (1.6 + L * .35)));
+  const L = lvl(), n = wave <= 4 ? 1 : wave <= 8 ? 1 + (M.random() < .5 ? 1 : 0) : M.min(6, 1 + M.floor(M.random() * (1.6 + L * .35)));
   const salvo = M.random() < .35;   // all at once, or one after the other
   for (let i = 0; i < n; i++) throwOne('veg', salvo ? 0 : i * M.max(8, 18 - L));
-  if (wave > 3 && M.random() < .12 + L * .025) throwOne('hog', M.floor(M.random() * 20));
+  if (wave > 7 && M.random() < .12 + L * .025) throwOne('hog', M.floor(M.random() * 20));
   if (wave > 2 && M.random() < .07) throwOne('gold', 10);
   spawnT = M.max(42, 110 - L * 6) + (salvo ? 0 : n * 10);
 }
@@ -743,6 +743,7 @@ function loseLife(x, why) {
   if (lives <= 0) { overT = 1; sfx.ouch() }
 }
 function cut(o, ang) {
+  if (o.tut) { tut = 2; tutT = 0; o.vx = 0; o.vy = -2 }
   o.dead = true; cutN++; stroke++;
   for (const side of [-1, 1]) halves.push({ k: o.k, x: o.x, y: o.y, vx: o.vx + M.cos(ang + M.PI / 2) * side * 1.6, vy: o.vy * .4 - 1, rot: o.rot, vr: o.vr + side * .06, ang, side, r: o.r, l: 90 });
   for (let i = 0; i < 12; i++) { const a = M.random() * 6.28, s = 1 + M.random() * 4; drops.push({ x: o.x, y: o.y, vx: M.cos(a) * s, vy: M.sin(a) * s - 1, c: o.c, l: 28 + M.random() * 14, r: 2 + M.random() * 3 }) }
@@ -771,7 +772,7 @@ function reset() {
   score = 0; stars = 0; dist = 0; speed = 5; nextObs = 260; nextStar = 400; paused = false; resumeT = 0;
   fellIn = null; fallY = 0; playT = 0; power = null; slowK = 1; combo = 0; starPts = 0; bonusPts = 0; nextPow = rnd(1500, 2400); popups = []; setAct(0, true); actBanner = 0;
   obs = []; items = []; parts = []; shake = 0; flash = 0;
-  comboT = 0; combo = 0; objs = []; halves = []; drops = []; trail = []; blade = null; lives = 3; spawnT = 50; cutN = 0; stroke = 0; strokePts = 0; overT = 0; soup = 0; hurtT = 0; wave = 0; lostFx = [];
+  tut = 1; tutT = 0; hogSeen = false; comboT = 0; combo = 0; objs = [{ x: W / 2, y: H * .42, vx: 0, vy: 0, r: 34, rot: 0, vr: 0, kind: 'veg', k: '🥕', c: '#f08a24', wait: 0, tut: 1 }]; halves = []; drops = []; trail = []; blade = null; lives = 3; spawnT = 50; cutN = 0; stroke = 0; strokePts = 0; overT = 0; soup = 0; hurtT = 0; wave = 0; lostFx = [];
 
   Object.assign(P, { y: 0, vy: 0, jumps: 0, hold: false, duck: false, duckK: 0, squash: 0, run: 0, lastStep: 0 });
   duckPointers.clear(); jumpPointers.clear();
@@ -2469,11 +2470,15 @@ function update() {
     if (hurtT > 0) hurtT--;
     if (comboT > 0 && --comboT === 0) combo = 0;
     const g = grav();
-    if (!overT && --spawnT <= 0) spawnWave();
+    if (tut === 1) { tutT++; const o = objs[0]; if (o && o.tut) { o.y = H * .42 + M.sin(tutT * .05) * 8; o.x = W / 2; o.rot = M.sin(tutT * .03) * .2 } }
+    else if (tut === 2) { if (++tutT > 120) { tut = 0; spawnT = 30 } }
+    else if (!overT && --spawnT <= 0) spawnWave();
     for (const o of objs) {
       if (o.wait > 0) { o.wait--; continue }
+      if (o.tut) continue;
+      if (o.kind === 'hog' && !hogSeen && o.y < H * .8) { hogSeen = true; o.warn = 1 }
       o.x += o.vx; o.y += o.vy; o.vy += g; o.rot += o.vr;
-      if (o.vy > 0 && o.y > H + 40) { o.dead = true; if (o.kind === 'veg' && !overT) { sfx.plop(); loseLife(o.x, 'drop') } }
+      if (o.vy > 0 && o.y > H + 40) { o.dead = true; if (o.kind === 'veg' && !overT) { sfx.plop(); loseLife(o.x, 'drop'); popup(M.max(60, M.min(W - 60, o.x)), H - 150 - T, 'Raté ! −1 bol', '#ff8a7a') } }
     }
     objs = objs.filter(o => !o.dead);
     for (const h of halves) { h.x += h.vx; h.y += h.vy; h.vy += g; h.rot += h.vr; h.l-- } halves = halves.filter(h => h.l > 0 && h.y < H + 60);
@@ -2605,9 +2610,9 @@ function render() {
       txt('LES POLICHINELLES', W / 2, 44, 32, COL.yellow);
       txt('La Soupe', W / 2, 76, 17, '#fff');
       if (M.floor(t / 30) % 2 === 0) txt('Touche l’écran pour jouer', mx, 136, 17, '#fff');
-      txt('Tranche les légumes d’un coup de doigt', mx, 166, 13, '#ddd', 'center', false);
-      txt('Un légume qui retombe entier = un bol perdu', mx, 184, 13, '#ddd', 'center', false);
-      txt('Attention au hérisson ! Plusieurs d’un coup = combo', mx, 214, 13, '#ffe9a0', 'center', false);
+      txt('Glisse le doigt sur les légumes pour les trancher', mx, 166, 13, '#ddd', 'center', false);
+      txt('Ne les laisse pas retomber entiers : 3 ratés = fini', mx, 184, 13, '#ddd', 'center', false);
+      txt('Ne coupe pas le hérisson ! Plusieurs d’un geste = combo', mx, 214, 13, '#ffe9a0', 'center', false);
       if (best) txt('Ton record : ' + best, mx, 252, 14, COL.yellow);
       drawBoard(W - 95, 110, 5, true);
     } else {
@@ -2616,9 +2621,9 @@ function render() {
     txt('LES POLICHINELLES', W / 2, ty, W < 330 ? 22 : W < 400 ? 26 : 34, COL.yellow);
     txt('La Soupe', W / 2, ty + 32, 18, '#fff');
     if (M.floor(t / 30) % 2 === 0) txt('Touche l’écran pour jouer', W / 2, G + 34, 17, '#fff');
-    txt('Tranche les légumes d’un coup de doigt', W / 2, G + 62, W < 320 ? 11.5 : 13, '#ddd', 'center', false);
-    txt('Un légume qui retombe entier = un bol perdu', W / 2, G + 80, W < 320 ? 11.5 : 13, '#ddd', 'center', false);
-    if (T > 80) txt('Attention au hérisson ! Plusieurs d’un coup = combo', W / 2, G + 106, W < 320 ? 11.5 : 13, '#ffe9a0', 'center', false);
+    txt('Glisse le doigt sur les légumes pour les trancher', W / 2, G + 62, W < 320 ? 11.5 : 13, '#ddd', 'center', false);
+    txt('Ne les laisse pas retomber entiers : 3 ratés = fini', W / 2, G + 80, W < 320 ? 11.5 : 13, '#ddd', 'center', false);
+    if (T > 80) txt('Ne coupe pas le hérisson ! Plusieurs d’un geste = combo', W / 2, G + 106, W < 320 ? 11.5 : 13, '#ffe9a0', 'center', false);
     if (T > 80) { if (best) txt('Ton record : ' + best, W / 2, G + 134, 14, COL.yellow); (boardStatus === 'ok' && board.length ? txt(`🥇 Meilleur joueur : ${board[0].name} (${board[0].score})`, W / 2, G + 160, 14, '#ffe9a0', 'center', false) : 0) }
     }
   }
@@ -2721,15 +2726,33 @@ function drawGame() {
       X.restore();
     }
   }
+  // tutorial: a ghost finger shows the swipe
+  if (tut === 1) {
+    const k = (tutT % 90) / 90, hx = W / 2 - 90 + k * 180, hy = H * .42 + 30 - k * 60;
+    X.save(); X.globalAlpha = .9 * M.sin(k * M.PI); X.strokeStyle = '#fff'; X.lineWidth = 5; X.lineCap = 'round'; X.beginPath(); X.moveTo(W / 2 - 90, H * .42 + 30); X.lineTo(hx, hy); X.stroke(); emo('👆', hx + 10, hy + 22, 40); X.restore();
+    X.fillStyle = 'rgba(30,20,10,.6)'; X.beginPath(); X.roundRect(W / 2 - 150, H * .42 - 120, 300, 62, 14); X.fill();
+    txt('Glisse ton doigt à travers', W / 2, H * .42 - 92, 17, '#fff');
+    txt('le légume pour le trancher !', W / 2, H * .42 - 70, 17, '#fff');
+  }
+  if (tut === 2) {
+    X.save(); X.globalAlpha = M.min(1, (120 - tutT) / 20); X.fillStyle = 'rgba(30,20,10,.6)'; X.beginPath(); X.roundRect(W / 2 - 160, H * .36 - 34, 320, 76, 14); X.fill();
+    txt('Bravo ! 🔪', W / 2, H * .36 - 8, 20, '#7dff8a');
+    txt('Tranche-les tous avant qu’ils retombent', W / 2, H * .36 + 16, 14, '#fff');
+    txt('3 ratés et la soupe est finie', W / 2, H * .36 + 34, 13, '#ffe9a0', 'center', false);
+    X.restore();
+  }
+  // the first hedgehog is pointed out
+  for (const o of objs) if (o.warn && !o.wait) { X.fillStyle = 'rgba(160,20,20,.85)'; X.beginPath(); X.roundRect(o.x - 82, o.y - o.r - 40, 164, 26, 13); X.fill(); txt('🚫 Ne coupe pas le hérisson !', o.x, o.y - o.r - 22, 12, '#fff') }
   // a lost bowl
   for (const f of lostFx) { X.save(); X.globalAlpha = M.min(1, f.l / 20); txt(f.why === 'hog' ? '🦔' : '✖', f.x, H - 110 - (60 - f.l) * .5, 26, '#ff5a4a'); X.restore() }
-  if (hurtT) { X.save(); X.globalAlpha = hurtT / 60; X.fillStyle = '#ff2020'; X.fillRect(0, 0, W, H); X.restore() }
+  if (hurtT) { X.save(); X.globalAlpha = hurtT / 110; X.fillStyle = '#ff2020'; X.fillRect(0, 0, W, H); X.restore() }
   if (overT) txt('Plus de bols !', W / 2, H * .45, 30, COL.red);
   X.restore();
 }
 function drawHud() {
   X.save(); X.translate(0, -T);
   // three soup bowls = three lives
+  if (!LAND) txt('Bols', W - 124, 133, 12, '#fff', 'center', false);
   for (let i = 0; i < 3; i++) { const x = W - 26 - i * 30, y = LAND ? H - 28 : 128; X.save(); X.globalAlpha = i < lives ? 1 : .25; emo('🥣', x, y, 24); X.restore(); if (i >= lives) line('#ff4a3a', 3, [x - 9, y - 9, x + 9, y + 9]) }
   if (LAND) txt(`${cutN} légumes`, 70, H - 20, 14, '#fff');
   X.restore();
