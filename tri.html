@@ -720,8 +720,9 @@ function pens() {
   return [{ x0: 6, x1: 6 + w, y0, y1, black: 0 }, { x0: W - 6 - w, x1: W - 6, y0, y1, black: 1 }];
 }
 function field() { const P = pens(); return { x0: P[0].x1 + 18, x1: P[1].x0 - 18, y0: P[0].y0 + 16, y1: P[0].y1 - 16 } }
-function level() { return M.min(14, sorted / 6) }
-function patience() { return M.max(240, 560 - level() * 22) }
+// difficulty grows smoothly all the time: with every sheep sorted and with the time played (no plateau)
+function level() { return M.min(22, sorted / 4 + playT / 1800) }
+function patience() { return M.max(170, 460 - level() * 14) }
 function spawnSheep() {
   const F = field(), black = M.random() < .5, fromTop = M.random() < .5;
   sheep.push({ x: F.x0 + M.random() * (F.x1 - F.x0), y: fromTop ? F.y0 - 30 : F.y1 + 30, tx: 0, ty: 0, vx: 0, vy: 0, black, wait: patience(), max: patience(), walk: M.random() * 6, dir: 1, retarget: 0, enter: 1, bob: 0, gold: false });
@@ -2474,8 +2475,8 @@ function update() {
     if (actBanner > 0) actBanner = 0;
     const F = field(), L = level();
     if (!overT) {
-      const maxN = M.min(9, 2 + M.floor(L * .6));
-      if (--spawnT <= 0 && sheep.length < maxN) { spawnSheep(); if (L > 4 && M.random() < .25) spawnSheep(); spawnT = M.max(36, 110 - L * 6) }
+      const maxN = M.min(11, 3 + M.floor(L * .45));
+      if (--spawnT <= 0 && sheep.length < maxN) { spawnSheep(); if (M.random() < L * .025) spawnSheep(); spawnT = M.max(26, 90 - L * 3.2) }
       if (sorted >= 3) tut = 0;
     }
     for (const s of sheep) {
@@ -2483,7 +2484,7 @@ function update() {
       s.walk += .25;
       if (s.enter) { const ty = s.y < F.y0 ? F.y0 + 30 : F.y1 - 30; s.y += M.sign(ty - s.y) * 1.4; if (M.abs(ty - s.y) < 2) { s.enter = 0; newTarget(s) } continue }
       if (--s.retarget <= 0) newTarget(s);
-      const dx = s.tx - s.x, dy = s.ty - s.y, d = M.hypot(dx, dy), sp = .35 + L * .03;
+      const dx = s.tx - s.x, dy = s.ty - s.y, d = M.hypot(dx, dy), sp = .4 + L * .035;
       if (d > 2) { s.x += dx / d * sp; s.y += dy / d * sp; s.dir = dx < 0 ? -1 : 1 } else s.walk -= .25;
       if (!overT && !tut) s.wait--;
       if (s.wait <= 0) {   // it ran away
