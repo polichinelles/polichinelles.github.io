@@ -147,6 +147,11 @@
   #setP .meBtn{margin-top:6px;font:700 14px Georgia,serif;padding:7px 12px;border-radius:8px;border:0;background:#e6b830;color:#2a2230;cursor:pointer}
   #setP #setNameMsg.bad{color:#ff9d8a}#setP #setNameMsg.good{color:#9be39b}
   #setP .ok{display:block;margin:14px auto 0;font:700 15px Georgia,serif;padding:10px 26px;border-radius:9px;border:0;background:#e6b830;color:#2a2230;cursor:pointer}
+  .newBar{display:flex;align-items:center;justify-content:center;gap:8px;margin:4px auto 10px;max-width:520px;width:calc(100% - 24px);box-sizing:border-box;padding:10px 14px;border-radius:14px;background:linear-gradient(90deg,#e6b830,#ffd860,#e6b830);color:#3a2410;font:700 15px Georgia,serif;text-decoration:none;box-shadow:0 4px 14px rgba(0,0,0,.35);animation:nbGlow 2s ease-in-out infinite}
+  .newBar b{background:#c8202c;color:#fff;border-radius:999px;padding:2px 8px;font-size:11px;letter-spacing:.06em}
+  @keyframes nbGlow{50%{box-shadow:0 4px 22px rgba(255,216,96,.75)}}
+  .card.hl{animation:cardHl 1.2s ease-in-out 3}
+  @keyframes cardHl{50%{box-shadow:0 0 0 5px #ffd860,0 0 30px #ffd860;transform:scale(1.02)}}
 </style>
 </head>
 <body>
@@ -156,6 +161,7 @@
   <img class="logo" src="logo-512.png" alt="">
   <h1><small>LE THÉÂTRE DES</small>POLICHINELLES</h1>
 </header>
+<a id="newBar" class="newBar" href="#jeux" hidden></a>
 <div class="topbar">
   <div class="btns"><div class="wallet">⭐ <b id="wallet">0</b> <span>étoiles</span></div><a class="logeBtn" href="loge.html">🎩 La Loge</a><div class="duo"><a class="logeBtn roueBtn" href="roue.html">🎡 Roue<span class="rdot" id="roueDot" hidden>1</span></a><a class="logeBtn roueBtn" href="defis.html">🎯 Défis<span class="rdot" id="defisDot" hidden>1</span></a></div><a class="logeBtn playBtn" href="#jeux">🎮 Les jeux</a></div>
   <div class="champ" id="champ"><div class="k">👑 N°1 DU THÉÂTRE</div><img id="champImg" alt=""><div class="nm" id="champN">…</div><div class="pt" id="champP"></div></div>
@@ -201,8 +207,10 @@ const GAMES = [
   { id: 'berger', name: 'Le Berger', href: 'berger.html', best: 'polichinelles_best_berger', shot: true, desc: 'Guide ton chien pour faire rentrer tout le troupeau dans l’enclos, malgré la rivière et les loups !', emoji: '🐑', bg: ['#5aa04a', '#2e6a34'] },
   { id: 'marche', name: 'Le Marché', href: 'marche.html', best: 'polichinelles_best_marche', shot: true, desc: 'Range les caisses de légumes sur la palette : une ligne pleine part sur la charrette !', emoji: '🥕', bg: ['#5aa8e8', '#5a9a3a'] },
   { id: 'potager', name: 'Le Potager', href: 'potager.html', best: 'polichinelles_best_potager', shot: true, desc: 'Aligne 3 légumes ou plus pour réussir ta récolte, avec l’arrosoir, l’épouvantail… et le lapin !', emoji: '🥕', bg: ['#7ab85a', '#8a5a2a'] },
-  { id: 'elevage', name: 'L’Élevage', href: 'elevage.html', best: 'polichinelles_best_elevage', fresh: true, shot: true, desc: 'Fais glisser les animaux : deux pareils grandissent, de l’œuf jusqu’à la ferme royale !', emoji: '🐣', bg: ['#78c0f0', '#5a9a3a'] },
-  { id: 'panier', name: 'Le Panier', href: 'panier.html', best: 'polichinelles_best_panier', fresh: true, shot: true, desc: 'Le Polichinelle lâche les fruits : deux pareils fusionnent, jusqu’à la citrouille géante !', emoji: '🍉', bg: ['#9ad4f4', '#5a9a3a'] },
+  { id: 'elevage', name: 'L’Élevage', href: 'elevage.html', best: 'polichinelles_best_elevage', shot: true, desc: 'Fais glisser les animaux : deux pareils grandissent, de l’œuf jusqu’à la ferme royale !', emoji: '🐣', bg: ['#78c0f0', '#5a9a3a'] },
+  { id: 'panier', name: 'Le Panier', href: 'panier.html', best: 'polichinelles_best_panier', shot: true, desc: 'Le Polichinelle lâche les fruits : deux pareils fusionnent, jusqu’à la citrouille géante !', emoji: '🍉', bg: ['#9ad4f4', '#5a9a3a'] },
+  { id: 'bassecour', name: 'La Basse-Cour', href: 'bassecour.html', best: 'polichinelles_best_bassecour', fresh: true, shot: true, desc: 'Écoute les animaux et rejoue la même suite : un jeu de mémoire qui meugle et qui grogne !', emoji: '🐔', bg: ['#3a1c12', '#6a3a22'] },
+  { id: 'tri', name: 'Le Tri des moutons', href: 'tri.html', best: 'polichinelles_best_tri', fresh: true, shot: true, desc: 'Glisse vite les moutons blancs à gauche et les noirs à droite avant qu’ils s’échappent !', emoji: '🐑', bg: ['#6ab8ec', '#4e8f34'] },
 ];
 const ls = k => { try { return localStorage.getItem(k) } catch (e) { return null } };
 try { const prof = JSON.parse(ls('polichinelles_loge')); document.getElementById('wallet').textContent = prof && prof.wallet || 0 } catch (e) {}
@@ -210,7 +218,7 @@ try { const prof = JSON.parse(ls('polichinelles_loge')); document.getElementById
 const main = document.getElementById('games');
 for (const g of GAMES) {
   const a = document.createElement(g.soon ? 'div' : 'a');
-  a.className = 'card' + (g.soon ? ' soon' : '');
+  a.className = 'card' + (g.soon ? ' soon' : ''); a.id = 'g-' + g.id;
   if (!g.soon) a.href = g.href;
   const rec = g.soon ? '' : `Record : ${+ls(g.best) || 0}`;
   a.innerHTML = `${g.soon ? '<span class="badge">BIENTÔT</span>' : g.fresh ? '<span class="badge">NOUVEAU</span>' : ''}
@@ -219,6 +227,20 @@ for (const g of GAMES) {
     <div class="row"><span class="rec">${rec}</span><span class="play">${g.soon ? 'Bientôt' : 'Jouer ▶'}</span></div></div>`;
   main.appendChild(a);
 }
+// ---------- banner at the top: new games, a tap scrolls down to them ----------
+(function () {
+  const nb = document.getElementById('newBar'), nw = GAMES.filter(g => g.fresh && !g.soon);
+  if (!nb || !nw.length) return;
+  nb.innerHTML = `<b>NOUVEAU</b> ${nw.length > 1 ? 'Nouveaux jeux disponibles' : 'Nouveau jeu disponible'} : ${nw.map(g => g.name).join(' & ')} ▾`;
+  nb.hidden = false;
+  nb.addEventListener('click', e => {
+    e.preventDefault();
+    const first = document.getElementById('g-' + nw[0].id); if (!first) return;
+    first.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    setTimeout(() => nw.forEach(g => { const c = document.getElementById('g-' + g.id); if (c) { c.classList.remove('hl'); void c.offsetWidth; c.classList.add('hl') } }), 500);
+  });
+})();
+
 
 // small poster illustrations, drawn in code
 function drawArt(cv, kind) {
@@ -274,7 +296,7 @@ function drawArt(cv, kind) {
 
 // ---------- general leaderboard: ranking points from every game ----------
 const FB = { apiKey: 'AIzaSyDgY5fK99pmytouCmoJ1_BdCZpAnzogYHM', projectId: 'polichinelles' };
-const BOARDS = [['scores', '🏃'], ['scores_envol', '🎈'], ['scores_trampo', '🤸'], ['scores_tir', '🎯'], ['scores_tape', '🔨'], ['scores_pyramide', '🏛️'], ['scores_jongleur', '🤹'], ['scores_briques', '🧱'], ['scores_farandole', '💃'], ['scores_traversee', '🚦'], ['scores_tracteur', '🚜'], ['scores_oeufs', '🥚'], ['scores_traite', '🐄'], ['scores_berger', '🐑'], ['scores_marche', '🥕'], ['scores_potager', '🥬'], ['scores_elevage', '🐣'], ['scores_panier', '🍉']];
+const BOARDS = [['scores', '🏃'], ['scores_envol', '🎈'], ['scores_trampo', '🤸'], ['scores_tir', '🎯'], ['scores_tape', '🔨'], ['scores_pyramide', '🏛️'], ['scores_jongleur', '🤹'], ['scores_briques', '🧱'], ['scores_farandole', '💃'], ['scores_traversee', '🚦'], ['scores_tracteur', '🚜'], ['scores_oeufs', '🥚'], ['scores_traite', '🐄'], ['scores_berger', '🐑'], ['scores_marche', '🥕'], ['scores_potager', '🥬'], ['scores_elevage', '🐣'], ['scores_panier', '🍉'], ['scores_bassecour', '🐔'], ['scores_tri', '🐑']];
 const RTDB = 'https://polichinelles-default-rtdb.europe-west1.firebasedatabase.app';
 async function topOf(coll) {
   const key = coll === 'scores' ? 'course' : coll.slice(7);
