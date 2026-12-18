@@ -714,7 +714,7 @@ const BATTEN = 44;                   // lighting bar the spotlights hang from
 const HANG_GAP = 62;                 // free space under a hanging spotlight
 const P = { y: 0, vy: 0, jumps: 0, hold: false, duck: false, duckK: 0, squash: 0, run: 0, lastStep: 0 };
 // ---- Le Tri des moutons : drag each sheep into its pen before it runs off (white left, black right) ----
-let sheep = [], penned = [[], []], held = null, holdId = null, lives = 3, spawnT = 0, sorted = 0, streak = 0, overT = 0, fx = [], gold = 0, lostFx = [], tut = 0;
+let bonus = [], bonusT = 0, sheep = [], penned = [[], []], held = null, holdId = null, lives = 3, spawnT = 0, sorted = 0, streak = 0, overT = 0, fx = [], gold = 0, lostFx = [], tut = 0;
 function pens() {
   const y0 = LAND ? 112 : 186, y1 = H - (LAND ? 14 : 30), w = LAND ? M.min(150, W * .2) : 78;
   return [{ x0: 6, x1: 6 + w, y0, y1, black: 0 }, { x0: W - 6 - w, x1: W - 6, y0, y1, black: 1 }];
@@ -724,7 +724,7 @@ function level() { return M.min(14, sorted / 6) }
 function patience() { return M.max(240, 560 - level() * 22) }
 function spawnSheep() {
   const F = field(), black = M.random() < .5, fromTop = M.random() < .5;
-  sheep.push({ x: F.x0 + M.random() * (F.x1 - F.x0), y: fromTop ? F.y0 - 30 : F.y1 + 30, tx: 0, ty: 0, vx: 0, vy: 0, black, wait: patience(), max: patience(), walk: M.random() * 6, dir: 1, retarget: 0, enter: 1, bob: 0, gold: !black && M.random() < .06 });
+  sheep.push({ x: F.x0 + M.random() * (F.x1 - F.x0), y: fromTop ? F.y0 - 30 : F.y1 + 30, tx: 0, ty: 0, vx: 0, vy: 0, black, wait: patience(), max: patience(), walk: M.random() * 6, dir: 1, retarget: 0, enter: 1, bob: 0, gold: false });
 }
 function newTarget(s) { const F = field(); s.tx = F.x0 + 14 + M.random() * (F.x1 - F.x0 - 28); s.ty = F.y0 + 14 + M.random() * (F.y1 - F.y0 - 28); s.retarget = 90 + M.random() * 120 }
 function penAt(x, y) { const P = pens(); for (const p of P) if (x > p.x0 - 6 && x < p.x1 + 6 && y > p.y0 - 6 && y < p.y1 + 6) return p; return null }
@@ -777,7 +777,7 @@ function reset() {
   score = 0; stars = 0; dist = 0; speed = 5; nextObs = 260; nextStar = 400; paused = false; resumeT = 0;
   fellIn = null; fallY = 0; playT = 0; power = null; slowK = 1; combo = 0; starPts = 0; bonusPts = 0; nextPow = rnd(1500, 2400); popups = []; setAct(0, true); actBanner = 0;
   obs = []; items = []; parts = []; shake = 0; flash = 0;
-  sheep = []; penned = [[], []]; held = null; holdId = null; lives = 3; spawnT = 30; sorted = 0; streak = 0; overT = 0; fx = []; gold = 0; lostFx = []; tut = 1;
+  bonus = []; bonusT = 240; sheep = []; penned = [[], []]; held = null; holdId = null; lives = 3; spawnT = 30; sorted = 0; streak = 0; overT = 0; fx = []; gold = 0; lostFx = []; tut = 1;
 
   Object.assign(P, { y: 0, vy: 0, jumps: 0, hold: false, duck: false, duckK: 0, squash: 0, run: 0, lastStep: 0 });
   duckPointers.clear(); jumpPointers.clear();
@@ -2493,6 +2493,8 @@ function update() {
     }
     sheep = sheep.filter(s => !s.gone);
     for (const P of penned) for (const s of P) { s.t--; if (s.t <= 0) { s.tx = s.x + (M.random() - .5) * 30; s.ty = s.y + (M.random() - .5) * 20; s.t = 80 + M.random() * 100 } const p = pens()[s.black ? 1 : 0]; s.tx = M.max(p.x0 + 14, M.min(p.x1 - 14, s.tx)); s.ty = M.max(p.y0 + 18, M.min(p.y1 - 16, s.ty)); const dx = s.tx - s.x, dy = s.ty - s.y, d = M.hypot(dx, dy); if (d > 1) { s.x += dx / d * .3; s.y += dy / d * .3; s.dir = dx < 0 ? -1 : 1; s.walk += .2 } }
+    if (!overT && --bonusT <= 0) { const F2 = field(); bonus.push({ x: F2.x0 + 20 + M.random() * (F2.x1 - F2.x0 - 40), y: F2.y0 + 20 + M.random() * (F2.y1 - F2.y0 - 40), l: 200 }); bonusT = 500 + M.random() * 500 }
+    for (const b of bonus) b.l--; bonus = bonus.filter(b => b.l > 0);
     for (const f of fx) { f.x += f.vx; f.y += f.vy; f.vy += .1; f.l-- } fx = fx.filter(f => f.l > 0);
     for (const f of lostFx) f.l--; lostFx = lostFx.filter(f => f.l > 0);
     score = starPts;
@@ -2619,7 +2621,7 @@ function render() {
       txt('Le Tri des moutons', W / 2, 76, 17, '#fff');
       if (M.floor(t / 30) % 2 === 0) txt('Touche l’écran pour jouer', mx, 136, 17, '#fff');
       txt('Glisse chaque mouton dans le bon enclos', mx, 166, 13, '#ddd', 'center', false);
-      txt('Les blancs à gauche, les noirs à droite', mx, 184, 13, '#ddd', 'center', false);
+      txt('Les blancs à gauche, les noirs à droite · touche les étoiles', mx, 184, 13, '#ddd', 'center', false);
       txt('Vite ! Un mouton qui attend trop s’échappe', mx, 214, 13, '#ffe9a0', 'center', false);
       if (best) txt('Ton record : ' + best, mx, 252, 14, COL.yellow);
       drawBoard(W - 95, 110, 5, true);
@@ -2630,7 +2632,7 @@ function render() {
     txt('Le Tri des moutons', W / 2, ty + 32, 18, '#fff');
     if (M.floor(t / 30) % 2 === 0) txt('Touche l’écran pour jouer', W / 2, G + 34, 17, '#fff');
     txt('Glisse chaque mouton dans le bon enclos', W / 2, G + 62, W < 320 ? 11.5 : 13, '#ddd', 'center', false);
-    txt('Les blancs à gauche, les noirs à droite', W / 2, G + 80, W < 320 ? 11.5 : 13, '#ddd', 'center', false);
+    txt('Les blancs à gauche, les noirs à droite · touche les étoiles', W / 2, G + 80, W < 320 ? 11.5 : 13, '#ddd', 'center', false);
     if (T > 80) txt('Vite ! Un mouton qui attend trop s’échappe', W / 2, G + 106, W < 320 ? 11.5 : 13, '#ffe9a0', 'center', false);
     if (T > 80) { if (best) txt('Ton record : ' + best, W / 2, G + 134, 14, COL.yellow); (boardStatus === 'ok' && board.length ? txt(`🥇 Meilleur joueur : ${board[0].name} (${board[0].score})`, W / 2, G + 160, 14, '#ffe9a0', 'center', false) : 0) }
     }
@@ -2658,6 +2660,9 @@ function onKey() {}
 function onPointerDown(e) {
   if (state !== 'play' || overT || held) return;
   const x = e.clientX / S, y = e.clientY / S;
+  // a star to catch
+  const st = bonus.find(b => M.hypot(b.x - x, b.y - y) < 30);
+  if (st) { bonus = bonus.filter(b => b !== st); stars++; gold++; starPts += 30; sfx.star(); buzz(10); popup(st.x, st.y - 20 - T, '★ +30', '#ffe066'); for (let i = 0; i < 10; i++) { const a = M.random() * 6.28; fx.push({ x: st.x, y: st.y, vx: M.cos(a) * 2.5, vy: M.sin(a) * 2.5, l: 24, c: '#ffe066' }) } return }
   let best = null, bd = 34; for (const s of sheep) { if (s.enter && (s.y < field().y0 - 10 || s.y > field().y1 + 10)) continue; const d = M.hypot(s.x - x, s.y - y); if (d < bd) { bd = d; best = s } }
   if (!best) return;
   held = best; holdId = e.pointerId; held.ox = held.x - x; held.oy = held.y - y; sfx.grab(); buzz(6); if (M.random() < .3) sfx.baa();
@@ -2708,6 +2713,7 @@ function drawGame() {
     sheepDraw(held.x, held.y, 1.1, held.black, held.dir, held.walk, false, held.gold);
   }
   for (const f of fx) { X.save(); X.globalAlpha = f.l / 22; circ(f.c, f.x, f.y, 3); X.restore() }
+  for (const b of bonus) { const blink = b.l < 60 && b.l % 10 < 5; if (blink) continue; const k = 1 + M.sin(t * .2) * .12; X.save(); X.globalAlpha = .35; circ('#fff6a0', b.x, b.y, 22 * k); X.restore(); star(b.x, b.y, 15 * k, t * .03, '#ffd84a') }
   // lives
   for (let i = 0; i < 3; i++) { const x = W / 2 - 30 + i * 30, y = LAND ? H - 24 : 156; X.save(); X.globalAlpha = i < lives ? 1 : .25; sheepDraw(x, y, .55, false, 1, 0, false, false); X.restore(); if (i >= lives) line('#ff4a3a', 3, [x - 8, y - 8, x + 8, y + 8]) }
   if (tut && !held) { const F = field(); X.fillStyle = 'rgba(30,20,10,.6)'; X.beginPath(); X.roundRect(W / 2 - 92, F.y1 - 60, 184, 46, 12); X.fill(); txt('Glisse les moutons', W / 2, F.y1 - 40, 14, '#fff'); txt('dans leur enclos !', W / 2, F.y1 - 22, 14, '#fff') }

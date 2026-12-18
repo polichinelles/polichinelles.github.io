@@ -734,14 +734,14 @@ function grunt(t0, d, vol) {
 function sing(i) {
   if (!AC || !OPTS.sfx) return;
   if (AC.state !== 'running') { const r = AC.resume(); if (r && r.catch) r.catch(() => {}) }
-  const n = AC.currentTime + .01;
-  // pitched high enough for a phone speaker (they cannot play deep sounds), and loud enough
-  if (i === 0) { tone('sawtooth', 260, 200, n, .7, .26, ['lowpass', 1500], 1); tone('square', 520, 400, n, .7, .07, ['bandpass', 700], 2) }                  // vache : meuuuh
-  if (i === 1) { for (let k = 0; k < 2; k++) { tone('square', 340, 250, n + k * .17, .12, .2, ['bandpass', 900], 2); grunt(n + k * .17, .12, .5) } }        // cochon : groin groin
-  if (i === 2) tone('sawtooth', 560, 520, n, .55, .24, ['bandpass', 1500], 2, [7, 40]);                                                                      // mouton : bêêê
-  if (i === 3) for (let k = 0; k < 3; k++) { tone('triangle', 1150, 800, n + k * .1, .075, .3, ['highpass', 400], 1); tone('square', 1150, 800, n + k * .1, .06, .06, ['highpass', 600], 1) } // poule : cot cot cot
-  if (i === 4) tone('sawtooth', 720, 680, n, .45, .2, ['bandpass', 1800], 2, [12, 55]);                                                                      // chèvre : mêêê
-  if (i === 5) for (let k = 0; k < 2; k++) tone('square', 560, 480, n + k * .18, .13, .22, ['bandpass', 1300], 4);                                          // canard : coin coin
+  // built only from the same simple sounds as the other games (they play on every phone)
+  const at = (ms, f) => setTimeout(f, ms);
+  if (i === 0) { beep(330, 240, .65, 'sawtooth', .16); beep(165, 120, .65, 'square', .06) }                                        // vache : meuuuh
+  if (i === 1) for (let k = 0; k < 2; k++) at(k * 170, () => { beep(420, 260, .11, 'square', .15); beep(900, 500, .08, 'sawtooth', .05) });   // cochon : groin groin
+  if (i === 2) for (let k = 0; k < 6; k++) at(k * 75, () => beep(k % 2 ? 540 : 600, k % 2 ? 600 : 540, .08, 'sawtooth', .11));   // mouton : bêêê (chevrotant)
+  if (i === 3) for (let k = 0; k < 3; k++) at(k * 100, () => { beep(1250, 800, .07, 'triangle', .2); beep(1250, 800, .05, 'square', .04) });  // poule : cot cot cot
+  if (i === 4) for (let k = 0; k < 7; k++) at(k * 55, () => beep(k % 2 ? 700 : 780, k % 2 ? 780 : 700, .06, 'sawtooth', .1));     // chèvre : mêêê
+  if (i === 5) for (let k = 0; k < 2; k++) at(k * 180, () => { beep(640, 520, .13, 'square', .14); beep(1280, 1040, .1, 'square', .03) });   // canard : coin coin
 }
 function noteLen() { return M.round(M.max(12, 30 - round * 1.2)) }
 function newRound() {
