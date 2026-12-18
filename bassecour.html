@@ -731,10 +731,23 @@ function grunt(t0, d, vol) {
   const s = AC.createBufferSource(), fl = AC.createBiquadFilter(), g = AC.createGain(); s.buffer = b; fl.type = 'bandpass'; fl.frequency.value = 900; fl.Q.value = 2; g.gain.value = vol;
   s.connect(fl).connect(g).connect(AC.destination); s.start(t0);
 }
+// real recordings (Mixkit free sound effects), loaded once the sound is switched on
+const SND_FILES = ['sons/vache.mp3', 'sons/cochon.mp3', 'sons/mouton.mp3', null, 'sons/chevre.mp3', null], SND = [];
+let sndLoad = false;
+function loadSounds() {
+  if (sndLoad || !AC) return; sndLoad = true;
+  SND_FILES.forEach((f, i) => { if (!f) return; fetch(f).then(r => r.arrayBuffer()).then(ab => new Promise((ok, ko) => { const p2 = AC.decodeAudioData(ab, ok, ko); if (p2 && p2.then) p2.then(ok, ko) })).then(b => { SND[i] = b }).catch(() => {}) });
+}
+function playRec(i) {
+  const b = SND[i]; if (!b) return false;
+  const s2 = AC.createBufferSource(), g = AC.createGain(); s2.buffer = b; g.gain.value = 1.1; s2.connect(g).connect(AC.destination); s2.start(); return true;
+}
 function sing(i) {
   if (!AC || !OPTS.sfx) return;
   if (AC.state !== 'running') { const r = AC.resume(); if (r && r.catch) r.catch(() => {}) }
-  // built only from the same simple sounds as the other games (they play on every phone)
+  loadSounds();
+  if (playRec(i)) return;
+  // animals without a recording yet: made from the same simple sounds as the other games
   const at = (ms, f) => setTimeout(f, ms);
   if (i === 0) { beep(330, 240, .65, 'sawtooth', .16); beep(165, 120, .65, 'square', .06) }                                        // vache : meuuuh
   if (i === 1) for (let k = 0; k < 2; k++) at(k * 170, () => { beep(420, 260, .11, 'square', .15); beep(900, 500, .08, 'sawtooth', .05) });   // cochon : groin groin
@@ -2479,6 +2492,7 @@ function update() {
     if (actBanner > 0) actBanner = 0;
     if (litT > 0 && --litT <= 0) { litT = 0; lit = -1 }
     if (wrongT > 0) wrongT--;
+    if (AC && !sndLoad) loadSounds();
     for (const n of notes) n.l--; notes = notes.filter(n => n.l > 0);
     phT++;
     if (!overT) {
