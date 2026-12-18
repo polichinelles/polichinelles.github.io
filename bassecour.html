@@ -728,18 +728,20 @@ function tone(type, f0, f1, t0, d, vol, filt, q, vib) {
 }
 function grunt(t0, d, vol) {
   const b = AC.createBuffer(1, AC.sampleRate * d, AC.sampleRate), x = b.getChannelData(0); for (let i = 0; i < x.length; i++) x[i] = (M.random() * 2 - 1) * (1 - i / x.length);
-  const s = AC.createBufferSource(), fl = AC.createBiquadFilter(), g = AC.createGain(); s.buffer = b; fl.type = 'bandpass'; fl.frequency.value = 420; fl.Q.value = 3; g.gain.value = vol;
+  const s = AC.createBufferSource(), fl = AC.createBiquadFilter(), g = AC.createGain(); s.buffer = b; fl.type = 'bandpass'; fl.frequency.value = 900; fl.Q.value = 2; g.gain.value = vol;
   s.connect(fl).connect(g).connect(AC.destination); s.start(t0);
 }
 function sing(i) {
   if (!AC || !OPTS.sfx) return;
+  if (AC.state !== 'running') { const r = AC.resume(); if (r && r.catch) r.catch(() => {}) }
   const n = AC.currentTime + .01;
-  if (i === 0) { tone('sawtooth', 118, 92, n, .75, .16, ['lowpass', 700], 2); tone('sawtooth', 236, 184, n, .75, .04, ['lowpass', 900]) }                    // vache : meuuuh
-  if (i === 1) { for (let k = 0; k < 2; k++) { tone('square', 170, 120, n + k * .16, .11, .1, ['bandpass', 520], 4); grunt(n + k * .16, .11, .25) } }     // cochon : groin groin
-  if (i === 2) tone('sawtooth', 330, 300, n, .55, .11, ['bandpass', 1300], 3, [7, 28]);                                                                     // mouton : bêêê
-  if (i === 3) for (let k = 0; k < 3; k++) tone('triangle', 820, 560, n + k * .1, .07, .13, ['highpass', 300], 1);                                         // poule : cot cot cot
-  if (i === 4) tone('sawtooth', 460, 430, n, .45, .1, ['bandpass', 1700], 3, [12, 40]);                                                                     // chèvre : mêêê
-  if (i === 5) for (let k = 0; k < 2; k++) tone('square', 290, 250, n + k * .17, .12, .09, ['bandpass', 1100], 6);                                          // canard : coin coin
+  // pitched high enough for a phone speaker (they cannot play deep sounds), and loud enough
+  if (i === 0) { tone('sawtooth', 260, 200, n, .7, .26, ['lowpass', 1500], 1); tone('square', 520, 400, n, .7, .07, ['bandpass', 700], 2) }                  // vache : meuuuh
+  if (i === 1) { for (let k = 0; k < 2; k++) { tone('square', 340, 250, n + k * .17, .12, .2, ['bandpass', 900], 2); grunt(n + k * .17, .12, .5) } }        // cochon : groin groin
+  if (i === 2) tone('sawtooth', 560, 520, n, .55, .24, ['bandpass', 1500], 2, [7, 40]);                                                                      // mouton : bêêê
+  if (i === 3) for (let k = 0; k < 3; k++) { tone('triangle', 1150, 800, n + k * .1, .075, .3, ['highpass', 400], 1); tone('square', 1150, 800, n + k * .1, .06, .06, ['highpass', 600], 1) } // poule : cot cot cot
+  if (i === 4) tone('sawtooth', 720, 680, n, .45, .2, ['bandpass', 1800], 2, [12, 55]);                                                                      // chèvre : mêêê
+  if (i === 5) for (let k = 0; k < 2; k++) tone('square', 560, 480, n + k * .18, .13, .22, ['bandpass', 1300], 4);                                          // canard : coin coin
 }
 function noteLen() { return M.round(M.max(12, 30 - round * 1.2)) }
 function newRound() {
