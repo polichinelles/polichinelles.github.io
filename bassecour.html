@@ -11,7 +11,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Polichinelles">
-<title>La Chorale - Les Polichinelles</title>
+<title>La Basse-Cour - Les Polichinelles</title>
 <style>
 html,body{margin:0;height:100%;width:100%;background:#1c1838;overflow:hidden;overscroll-behavior:none;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 canvas{display:block;width:100vw;height:100vh;height:100dvh}
@@ -329,9 +329,9 @@ const sfx = {
   creak: () => beep(900, 500, .25, 'sawtooth', .025),
   crash: () => { beep(200, 40, .35, 'sawtooth', .12); beep(1800, 600, .2, 'square', .03) },
   twang: () => beep(140, 220, .3, 'triangle', .08),
-  ok: () => [784, 988, 1175].forEach((f, i) => setTimeout(() => beep(f, f, .08, 'triangle', .06), i * 60)),
-  bad: () => { beep(200, 110, .35, 'sawtooth', .07) },
-  bravo: () => [523, 659, 784, 1046, 1318].forEach((f, i) => setTimeout(() => beep(f, f * 1.01, .1, 'square', .05), i * 70)),
+  ok: () => {},
+  bad: () => {},
+  bravo: () => {},
 
   power: () => [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => beep(f, f * 1.01, .12, 'triangle', .1), i * 70)),
   smash: () => { beep(500, 120, .18, 'square', .08); beep(1500, 900, .1, 'triangle', .05) },
@@ -343,13 +343,13 @@ const sfx = {
 
 // ---------- storage ----------
 let best = 0;
-try { best = +localStorage.getItem('polichinelles_best_chorale') || 0 } catch (e) {}
-function saveBest() { try { localStorage.setItem('polichinelles_best_chorale', best) } catch (e) {} }
+try { best = +localStorage.getItem('polichinelles_best_bassecour') || 0 } catch (e) {}
+function saveBest() { try { localStorage.setItem('polichinelles_best_bassecour', best) } catch (e) {} }
 
 // ---------- shared leaderboard (Firebase Firestore, REST, no SDK) ----------
 const FIREBASE = { apiKey: 'AIzaSyDgY5fK99pmytouCmoJ1_BdCZpAnzogYHM', projectId: 'polichinelles' };
 const LB_SIZE = 10;
-const GAME = 'chorale', LB_COLL = 'scores_chorale';
+const GAME = 'bassecour', LB_COLL = 'scores_bassecour';
 let board = [], boardStatus = 'loading', entryOpen = false, lastRank = -1;
 const fsBase = () => `https://firestore.googleapis.com/v1/projects/${FIREBASE.projectId}/databases/(default)/documents`;
 const RTDB = 'https://polichinelles-default-rtdb.europe-west1.firebasedatabase.app';
@@ -711,33 +711,43 @@ const PX = 70;                       // player x
 const BATTEN = 44;                   // lighting bar the spotlights hang from
 const HANG_GAP = 62;                 // free space under a hanging spotlight
 const P = { y: 0, vy: 0, jumps: 0, hold: false, duck: false, duckK: 0, squash: 0, run: 0, lastStep: 0 };
-// ---- La Chorale : the farm animals sing a tune, repeat it note for note (a memory game) ----
+// ---- La Basse-Cour : the farm animals call one after the other, repeat the same order (a memory game) ----
 const CH = [
   { k: '🐄', n: 'Vache', c: '#e8483c', f: 196 }, { k: '🐖', n: 'Cochon', c: '#ff8ab4', f: 262 },
   { k: '🐑', n: 'Mouton', c: '#5ab0f0', f: 330 }, { k: '🐔', n: 'Poule', c: '#f2c230', f: 392 },
   { k: '🐐', n: 'Chèvre', c: '#7ac85a', f: 440 }, { k: '🦆', n: 'Canard', c: '#b07af0', f: 523 }];
 let seq = [], step = 0, phase = 'wait', phT = 0, showI = 0, lit = -1, litT = 0, round = 0, lives = 3, nPads = 4, overT = 0, notes = [], wrongI = -1, wrongT = 0, okRounds = 0, conduct = 0;
-// each animal sings its own note with its own voice
-function sing(i, len) {
+// each animal makes its own noise (synthesised): meuh, groin, bêê, cot cot, mêê, coin coin
+function tone(type, f0, f1, t0, d, vol, filt, q, vib) {
+  const o = AC.createOscillator(), g = AC.createGain(), fl = AC.createBiquadFilter();
+  o.type = type; o.frequency.setValueAtTime(f0, t0); o.frequency.exponentialRampToValueAtTime(f1, t0 + d);
+  if (vib) { const l = AC.createOscillator(), lg = AC.createGain(); l.frequency.value = vib[0]; lg.gain.value = vib[1]; l.connect(lg).connect(o.frequency); l.start(t0); l.stop(t0 + d + .05) }
+  fl.type = filt[0]; fl.frequency.value = filt[1]; fl.Q.value = q || 1;
+  g.gain.setValueAtTime(.0001, t0); g.gain.exponentialRampToValueAtTime(vol, t0 + .03); g.gain.setValueAtTime(vol, t0 + d * .7); g.gain.exponentialRampToValueAtTime(.0001, t0 + d);
+  o.connect(fl).connect(g).connect(AC.destination); o.start(t0); o.stop(t0 + d + .05);
+}
+function grunt(t0, d, vol) {
+  const b = AC.createBuffer(1, AC.sampleRate * d, AC.sampleRate), x = b.getChannelData(0); for (let i = 0; i < x.length; i++) x[i] = (M.random() * 2 - 1) * (1 - i / x.length);
+  const s = AC.createBufferSource(), fl = AC.createBiquadFilter(), g = AC.createGain(); s.buffer = b; fl.type = 'bandpass'; fl.frequency.value = 420; fl.Q.value = 3; g.gain.value = vol;
+  s.connect(fl).connect(g).connect(AC.destination); s.start(t0);
+}
+function sing(i) {
   if (!AC || !OPTS.sfx) return;
-  const n = AC.currentTime, a = CH[i], d = M.max(.18, len / 60 * .9), o = AC.createOscillator(), o2 = AC.createOscillator(), g = AC.createGain(), fl = AC.createBiquadFilter();
-  o.type = i === 0 ? 'sawtooth' : i === 1 ? 'square' : i === 2 ? 'triangle' : i === 3 ? 'square' : i === 4 ? 'triangle' : 'sawtooth';
-  o2.type = 'sine'; o.frequency.value = a.f; o2.frequency.value = a.f * 2;
-  if (i === 0) { o.frequency.setValueAtTime(a.f * .85, n); o.frequency.linearRampToValueAtTime(a.f, n + .12) }          // meuh: slides up
-  if (i === 2) { const l = AC.createOscillator(), lg = AC.createGain(); l.frequency.value = 9; lg.gain.value = 10; l.connect(lg).connect(o.frequency); l.start(n); l.stop(n + d + .1) } // bêê: vibrato
-  if (i === 3) { o.frequency.setValueAtTime(a.f * 1.25, n); o.frequency.exponentialRampToValueAtTime(a.f, n + .06) }     // cot: short and bright
-  fl.type = 'lowpass'; fl.frequency.value = 2200;
-  g.gain.setValueAtTime(.0001, n); g.gain.exponentialRampToValueAtTime(.11, n + .02); g.gain.setValueAtTime(.11, n + d * .7); g.gain.exponentialRampToValueAtTime(.0001, n + d);
-  const g2 = AC.createGain(); g2.gain.value = .35; o2.connect(g2).connect(fl);
-  o.connect(fl).connect(g).connect(AC.destination); o.start(n); o2.start(n); o.stop(n + d + .05); o2.stop(n + d + .05);
+  const n = AC.currentTime + .01;
+  if (i === 0) { tone('sawtooth', 118, 92, n, .75, .16, ['lowpass', 700], 2); tone('sawtooth', 236, 184, n, .75, .04, ['lowpass', 900]) }                    // vache : meuuuh
+  if (i === 1) { for (let k = 0; k < 2; k++) { tone('square', 170, 120, n + k * .16, .11, .1, ['bandpass', 520], 4); grunt(n + k * .16, .11, .25) } }     // cochon : groin groin
+  if (i === 2) tone('sawtooth', 330, 300, n, .55, .11, ['bandpass', 1300], 3, [7, 28]);                                                                     // mouton : bêêê
+  if (i === 3) for (let k = 0; k < 3; k++) tone('triangle', 820, 560, n + k * .1, .07, .13, ['highpass', 300], 1);                                         // poule : cot cot cot
+  if (i === 4) tone('sawtooth', 460, 430, n, .45, .1, ['bandpass', 1700], 3, [12, 40]);                                                                     // chèvre : mêêê
+  if (i === 5) for (let k = 0; k < 2; k++) tone('square', 290, 250, n + k * .17, .12, .09, ['bandpass', 1100], 6);                                          // canard : coin coin
 }
 function noteLen() { return M.round(M.max(12, 30 - round * 1.2)) }
 function newRound() {
-  round++; if (round === 9) { nPads = 5; popup(W / 2, padY0() - 30 - T, '🐐 La chèvre rejoint la chorale !', '#fff3c0') } if (round === 15) { nPads = 6; popup(W / 2, padY0() - 30 - T, '🦆 Et le canard aussi !', '#fff3c0') }
+  round++; if (round === 9) { nPads = 5; popup(W / 2, padY0() - 30 - T, '🐐 La chèvre rejoint la basse-cour !', '#fff3c0') } if (round === 15) { nPads = 6; popup(W / 2, padY0() - 30 - T, '🦆 Et le canard aussi !', '#fff3c0') }
   seq.push(M.floor(M.random() * nPads)); startShow(40);
 }
 function startShow(delay) { phase = 'show'; showI = 0; phT = -delay; step = 0 }
-function lightPad(i, len) { lit = i; litT = len; sing(i, len); notes.push({ i, l: 40, x: padXY(i).x + (M.random() - .5) * 30 }); buzz(6) }
+function lightPad(i, len) { lit = i; litT = len; sing(i); notes.push({ i, l: 40, x: padXY(i).x + (M.random() - .5) * 30 }); buzz(6) }
 function press(i) {
   if (phase !== 'input' || overT) return;
   lightPad(i, 14);
@@ -751,7 +761,7 @@ function press(i) {
     }
   } else {
     lives--; wrongI = i; wrongT = 40; sfx.bad(); shake = 6; buzz([60, 40, 90]);
-    popup(W / 2, padY0() - 30 - T, lives > 0 ? 'Fausse note ! On réécoute…' : 'Fausse note !', '#ff8a7a');
+    popup(W / 2, padY0() - 30 - T, lives > 0 ? 'Raté ! On réécoute…' : 'Raté !', '#ff8a7a');
     if (lives <= 0) overT = 1; else startShow(70);
   }
 }
@@ -2477,7 +2487,6 @@ function update() {
         if (phT >= 0 && phT % per === 0) { if (showI < seq.length) { lightPad(seq[showI], L); showI++ } else { phase = 'input'; step = 0; phT = 0 } }
       }
     }
-    const a = M.floor(round / 4); if (a !== act) { setAct(a, false); actBanner = 0 }
     score = starPts;
     if (overT && ++overT > 70) gameOver();
   }
@@ -2599,22 +2608,22 @@ function render() {
       const mx = W * .47;
       X.save(); X.translate(W * .16, G + 8); X.scale(1.25, 1.25); drawDancer({ run: P.run, idle: true }); X.restore();
       txt('LES POLICHINELLES', W / 2, 44, 32, COL.yellow);
-      txt('La Chorale', W / 2, 76, 17, '#fff');
+      txt('La Basse-Cour', W / 2, 76, 17, '#fff');
       if (M.floor(t / 30) % 2 === 0) txt('Touche l’écran pour jouer', mx, 136, 17, '#fff');
-      txt('Écoute les animaux chanter, puis rejoue la même suite', mx, 166, 13, '#ddd', 'center', false);
-      txt('Chaque manche ajoute une note de plus', mx, 184, 13, '#ddd', 'center', false);
-      txt('3 fausses notes et le concert est fini', mx, 214, 13, '#ffe9a0', 'center', false);
+      txt('Écoute les animaux, puis rejoue la même suite', mx, 166, 13, '#ddd', 'center', false);
+      txt('Chaque manche ajoute un animal de plus', mx, 184, 13, '#ddd', 'center', false);
+      txt('3 erreurs et la partie est finie', mx, 214, 13, '#ffe9a0', 'center', false);
       if (best) txt('Ton record : ' + best, mx, 252, 14, COL.yellow);
       drawBoard(W - 95, 110, 5, true);
     } else {
     const ty = M.max(-T + 70, 46 - T * .6);
     X.save(); X.translate(W / 2, G - 14); X.scale(1.3, 1.3); drawDancer({ run: P.run, idle: true }); X.restore();
     txt('LES POLICHINELLES', W / 2, ty, W < 330 ? 22 : W < 400 ? 26 : 34, COL.yellow);
-    txt('La Chorale', W / 2, ty + 32, 18, '#fff');
+    txt('La Basse-Cour', W / 2, ty + 32, 18, '#fff');
     if (M.floor(t / 30) % 2 === 0) txt('Touche l’écran pour jouer', W / 2, G + 34, 17, '#fff');
-    txt('Écoute les animaux chanter, puis rejoue la même suite', W / 2, G + 62, W < 320 ? 11.5 : 13, '#ddd', 'center', false);
-    txt('Chaque manche ajoute une note de plus', W / 2, G + 80, W < 320 ? 11.5 : 13, '#ddd', 'center', false);
-    if (T > 80) txt('3 fausses notes et le concert est fini', W / 2, G + 106, W < 320 ? 11.5 : 13, '#ffe9a0', 'center', false);
+    txt('Écoute les animaux, puis rejoue la même suite', W / 2, G + 62, W < 320 ? 11.5 : 13, '#ddd', 'center', false);
+    txt('Chaque manche ajoute un animal de plus', W / 2, G + 80, W < 320 ? 11.5 : 13, '#ddd', 'center', false);
+    if (T > 80) txt('3 erreurs et la partie est finie', W / 2, G + 106, W < 320 ? 11.5 : 13, '#ffe9a0', 'center', false);
     if (T > 80) { if (best) txt('Ton record : ' + best, W / 2, G + 134, 14, COL.yellow); (boardStatus === 'ok' && board.length ? txt(`🥇 Meilleur joueur : ${board[0].name} (${board[0].score})`, W / 2, G + 160, 14, '#ffe9a0', 'center', false) : 0) }
     }
   }
@@ -2626,7 +2635,7 @@ function render() {
     X.beginPath(); X.roundRect(ox - 130, oy - 34, 260, 214, 12); X.fill(); X.stroke();
     drawXpLine(ox, oy + 138);
     txt(`+${earned} ⭐ pour la Loge` + (tip ? `  (dont ${tip} de pourboire)` : ''), ox, oy + 96, 12, '#ffe9a0', 'center', false);
-    txt('Le concert est fini !', ox, oy - 4, 24, COL.red);
+    txt('La basse-cour s’emmêle !', ox, oy - 4, 24, COL.red);
     txt(`${round - 1 > 0 ? round - 1 : 0} manche${round > 2 ? 's' : ''} réussie${round > 2 ? 's' : ''} · suite de ${M.max(0, round - 1)} notes`, ox, oy + 20, 13, '#ddd', 'center', false);
     txt('Score : ' + score, ox, oy + 42, 22, '#fff');
     if (score >= best && score > 0) txt('Nouveau record perso !', ox, oy + 70, 16, COL.yellow);
@@ -2637,6 +2646,9 @@ function render() {
 }
 
 
+// no background music in this game: only the animals are heard (this declaration comes last, so it wins)
+function musicTarget() { return 0 }
+function curtainJingle() {}
 function onKey() {}
 addEventListener('keydown', e => { const i = '1234567'.indexOf(e.key); if (i >= 0 && i < nPads && state === 'play') press(i) }, true);
 function onPointerDown(e) {
@@ -2689,16 +2701,16 @@ function drawGame() {
     if (on) { X.save(); X.globalAlpha = .5; X.shadowColor = A.c; X.shadowBlur = 30; X.strokeStyle = '#fff'; X.lineWidth = 4; X.beginPath(); X.roundRect(-s / 2, -s / 2, s, s, 22); X.stroke(); X.restore() }
     if (bad) { X.save(); X.globalAlpha = wrongT / 40; X.strokeStyle = '#ff2a2a'; X.lineWidth = 6; X.beginPath(); X.roundRect(-s / 2, -s / 2, s, s, 22); X.stroke(); X.restore() }
     X.save(); X.globalAlpha = on ? 1 : .8; emo(A.k, 0, -6 + (on ? -4 : 0), s * .5); X.restore();
-    if (on) emo('🎵', s * .3, -s * .32, s * .18);
+    if (on) emo('💬', s * .3, -s * .32, s * .2);
     txt(A.n, 0, s / 2 - 12, M.max(11, s * .1), on ? '#fff' : 'rgba(255,255,255,.75)');
     X.restore();
   }
   // musical notes floating away
-  for (const n of notes) { X.save(); X.globalAlpha = n.l / 40; txt(n.l % 2 ? '♪' : '♫', n.x + M.sin(n.l * .2) * 6, padXY(n.i).y - padSize() / 2 - (40 - n.l) * 1.2, 18, CH[n.i].c); X.restore() }
+  for (const n of notes) { X.save(); X.globalAlpha = n.l / 40; txt(['Meuh !', 'Groin !', 'Bêê !', 'Cot !', 'Mêê !', 'Coin !'][n.i], n.x + M.sin(n.l * .2) * 6, padXY(n.i).y - padSize() / 2 - (40 - n.l) * 1.2, 15, '#fff6e0'); X.restore() }
   // lives
   for (let i = 0; i < 3; i++) emo(i < lives ? '❤️' : '🖤', LAND ? 30 + i * 28 : W - 26 - i * 28, LAND ? H - 24 : 128, 20);
   txt(`Manche ${M.max(1, round)}`, LAND ? W - 70 : 56, LAND ? H - 18 : 134, 15, '#fff3c0');
-  if (overT) txt('Fausse note… rideau !', W / 2, padY0() - 30, 22, COL.red);
+  if (overT) txt('Raté… rideau !', W / 2, padY0() - 30, 22, COL.red);
   X.restore();
 }
 function drawHud() {}
