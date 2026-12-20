@@ -164,7 +164,6 @@
   <img class="logo" src="logo-512.png" alt="">
   <h1><small>LE THÉÂTRE DES</small>POLICHINELLES</h1>
 </header>
-<div id="endBar" class="endBar" hidden></div>
 <a id="newBar" class="newBar" href="#jeux" hidden></a>
 <div class="topbar">
   <div class="btns"><div class="wallet">⭐ <b id="wallet">0</b> <span>étoiles</span></div><a class="logeBtn" href="loge.html">🎩 La Loge</a><div class="duo"><a class="logeBtn roueBtn" href="roue.html">🎡 Roue<span class="rdot" id="roueDot" hidden>1</span></a><a class="logeBtn roueBtn" href="defis.html">🎯 Défis<span class="rdot" id="defisDot" hidden>1</span></a></div><a class="logeBtn playBtn" href="#jeux">🎮 Les jeux</a></div>
@@ -231,20 +230,6 @@ for (const g of GAMES) {
     <div class="row"><span class="rec">${rec}</span><span class="play">${g.soon ? 'Bientôt' : 'Jouer ▶'}</span></div></div>`;
   main.appendChild(a);
 }
-// ---------- 'end of the scores' notice: tonight 18:00 (Paris), with a countdown ----------
-(function () {
-  const END = new Date('2026-12-20T18:00:00+01:00').getTime(), el = document.getElementById('endBar'); if (!el) return;
-  function tick() {
-    const left = END - Date.now();
-    if (left > 0) {
-      const h = Math.floor(left / 3600000), m = Math.floor(left / 60000) % 60, sec = Math.floor(left / 1000) % 60;
-      el.innerHTML = `⏰ Fin des scores ce soir à 18h !<small>Plus que ${h ? h + ' h ' : ''}${m} min ${h ? '' : sec + ' s'} pour améliorer ton classement</small>`;
-      el.classList.remove('done');
-    } else { el.innerHTML = '🏁 Les scores sont clôturés depuis 18h<small>Merci à tous les joueurs du Théâtre !</small>'; el.classList.add('done') }
-    el.hidden = false;
-  }
-  tick(); setInterval(tick, 1000);
-})();
 // ---------- banner at the top: new games, a tap scrolls down to them ----------
 (function () {
   const nb = document.getElementById('newBar'), nw = GAMES.filter(g => g.fresh && !g.soon);
